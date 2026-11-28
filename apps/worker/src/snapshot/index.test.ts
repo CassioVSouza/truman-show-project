@@ -184,6 +184,64 @@ describe("public snapshot projection", () => {
       }),
     );
   });
+  test("publishes built structures and plots without hidden care; old worlds still work", async () => {
+    const run = async (mind: ReturnType<typeof genesis>) => {
+      const write = vi.fn<(feed: LiveFeed) => Promise<void>>(async () => undefined);
+      await createSnapshotPublisher(
+        async () => [],
+        write,
+      )({
+        started,
+        tickMinutes: 3,
+        tickId: 1,
+        mind,
+        mode: "normal",
+        status: "running",
+        phase: "unaware",
+        lastTickAt: null,
+      });
+      return LiveFeed.parse(write.mock.calls[0]?.[0]);
+    };
+    const plain = genesis(17, started.getTime() - 60_000);
+    const old = { ...plain.world };
+    delete (old as { structures?: unknown }).structures;
+    delete (old as { plots?: unknown }).plots;
+    expect((await run({ ...plain, world: old })).snapshot.world.entities.length).toBeGreaterThan(0);
+
+    const world = {
+      ...plain.world,
+      structures: [{ id: "s1", kind: "lean_to", x: 3, z: 4, builtAt: 0, integrity: 0.7 }],
+      plots: [
+        {
+          id: "p1",
+          crop: "roots",
+          x: 5,
+          z: 6,
+          plantedAt: 0,
+          growth: 0.4,
+          care: 0.123456,
+          health: 0.9,
+        },
+      ],
+    };
+    const feed = await run({ ...plain, world });
+    const entities = feed.snapshot.world.entities;
+    expect(entities).toContainEqual({
+      id: "s1",
+      type: "structure",
+      x: 3,
+      z: 4,
+      appearance: { kind: "lean_to", integrity: 0.7 },
+    });
+    expect(entities).toContainEqual({
+      id: "p1",
+      type: "plot",
+      x: 5,
+      z: 6,
+      appearance: { crop: "roots", growth: 0.4, health: 0.9 },
+    });
+    expect(JSON.stringify(feed)).not.toMatch(/care|0\.123456/);
+  });
 });
 
 function wiring(

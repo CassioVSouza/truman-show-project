@@ -9,6 +9,8 @@ import {
 import { vitals } from "@truman/body";
 import {
   placesOf,
+  plotsOf,
+  structuresOf,
   dayIndex,
   fireState,
   fireTimeline,
@@ -222,6 +224,21 @@ export function createSnapshotPublisher(
             x: node.x,
             z: node.z,
             appearance: { amount: node.amount },
+          })),
+          // Slice B: only what a spectator could see. `care` and other hidden plot state stay out.
+          ...structuresOf(world).map((s) => ({
+            id: s.id,
+            type: "structure",
+            x: s.x,
+            z: s.z,
+            appearance: { kind: s.kind, integrity: s.integrity },
+          })),
+          ...plotsOf(world).map((p) => ({
+            id: p.id,
+            type: "plot",
+            x: p.x,
+            z: p.z,
+            appearance: { crop: p.crop, growth: p.growth, health: p.health },
           })),
         ],
       },

@@ -24,6 +24,20 @@ export function stationLabel(lang: UiLang, station: string | null | undefined): 
   return station.replace(/_/g, " ");
 }
 
+const KIND_KEYS: Record<string, I18nKey> = {
+  note: "kindNote",
+  map: "kindMap",
+  draft: "kindDraft",
+  build: "kindBuild",
+  garden: "kindGarden",
+};
+
+/** Friendly label for a log kind; kinds without a label show as written. */
+export function kindLabel(lang: UiLang, kind: string): string {
+  const key = KIND_KEYS[kind];
+  return key ? t(lang, key) : kind;
+}
+
 /**
  * Dynamic text translation helper (doc 02):
  * 1. If UI lang is EN, returns original text.

@@ -327,3 +327,32 @@ describe("contract conformance", () => {
     }
   });
 });
+
+describe("gardening skill", () => {
+  test("starts at 0 with a plain hint, practised by work actions", () => {
+    expect(STARTING_SKILLS.gardening).toBe(0);
+    const hints = skillHints(STARTING_SKILLS).join(" ");
+    expect(hints).toContain("coaxing plants up from the soil");
+    expect(hints).not.toMatch(/\d/);
+    const r = performAction(
+      newBody({ seed: 3 }),
+      { type: "work", kind: "tend_plot", minutes: 30, effort: 1, skill: "gardening" },
+      mild,
+      STARTING_SKILLS,
+    );
+    expect(r.skills.gardening).toBeGreaterThan(0);
+  });
+
+  test("older saved skills without gardening load as level 0", () => {
+    const old: Record<string, number> = { ...STARTING_SKILLS };
+    delete old.gardening;
+    expect(skillHints(old).join(" ")).toContain("clumsy and unsure at coaxing plants");
+    const r = performAction(
+      newBody({ seed: 3 }),
+      { type: "work", kind: "tend_plot", minutes: 30, effort: 1, skill: "gardening" },
+      mild,
+      old,
+    );
+    expect(r.skills.gardening).toBeGreaterThan(0);
+  });
+});

@@ -9,6 +9,8 @@ import {
   type TimelineState,
   type TimeOfDay,
 } from "../state/timeline";
+import { builtObjects } from "./builtMap";
+import { BuiltProps } from "./builtProps";
 import { buildExpansion, expansionNodes, hillFloorY } from "./expansionScene";
 import { FireProps } from "./fireProps";
 import { restPose } from "./restPose";
@@ -145,6 +147,7 @@ export class WorldScene {
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly fog: THREE.FogExp2;
   private readonly worldGroup = new THREE.Group();
+  private readonly builtProps = new BuiltProps();
   private readonly character: CharacterRig;
 
   private readonly fireProps = new Map<string, FireProps>();
@@ -210,6 +213,7 @@ export class WorldScene {
     this.scene.add(this.sunLight);
 
     this.scene.add(this.worldGroup);
+    this.scene.add(this.builtProps.root);
 
     this.character = this.buildCharacter();
     this.scene.add(this.character.root);
@@ -242,6 +246,7 @@ export class WorldScene {
       this.placesKey = key;
       this.rebuildWorld(this.currentMap);
     }
+    this.builtProps.sync(builtObjects(snapshot.world.entities), (x, z) => this.getFloorY(x, z));
     const corridors = sceneryCorridors(this.currentMap, snapshot, events, anchors);
     for (const { meshes, footprints, hiddenTransforms } of this.sceneryBatches) {
       footprints.forEach((footprint, index) => {

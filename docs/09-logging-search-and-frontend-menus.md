@@ -8,7 +8,7 @@ Each entry carries: `id`, `seq`, `ts`, `tick_id`, `kind`, `category` (`life` | `
 ### Kinds
 | Category | Kinds |
 |---|---|
-| life | `thought`, `idea`, `action` (with intent + expectation), `outcome_review`, `lesson`, `journal`, `dream`, `memory_write`, `memory_recall`, `discovery` (page read), `question`, `belief`, `goal`, `feeling_description` (Resident's own words), `perception` (what it saw/heard), `sensation` (body text it received) |
+| life | `thought`, `idea`, `action` (with intent + expectation), `outcome_review`, `lesson`, `journal`, `dream`, `memory_write`, `memory_recall`, `discovery` (page read), `question`, `belief`, `goal`, `feeling_description` (Resident's own words), `perception` (what it saw/heard), `sensation` (body text it received), `craft`, `repair`, `break`, `memory_fade`, `build`, `garden`, `note`, `map`, `draft` (decisions 53, 60) |
 | lab | `organism_sample`, `physiology`, `appraisal`, `emotion_label`, `causal_link`, `llm_trace`, `tool_call`, `governor`, `error`, `system`, `translation` |
 
 ## Search

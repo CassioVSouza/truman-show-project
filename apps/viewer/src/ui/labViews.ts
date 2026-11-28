@@ -1,6 +1,6 @@
 import type { Event, Snapshot } from "@truman/contracts";
 import type { ViewerApiClient } from "../api/client";
-import { t, toApiLang, type UiLang } from "../i18n";
+import { kindLabel, t, toApiLang, type UiLang } from "../i18n";
 import { clear, el, formatDateTime } from "./dom";
 import { kvRowT } from "./translatable";
 
@@ -447,7 +447,7 @@ export async function renderLabTab(
           "div",
           { class: "entry-meta" },
           el("span", { class: `tag tag-${item.category}` }, item.category.toUpperCase()),
-          el("span", { class: "tag" }, item.kind),
+          el("span", { class: "tag" }, kindLabel(lang, item.kind)),
           el("span", { class: "meta-ts" }, `#${item.id} · ${formatDateTime(item.ts)}`),
           el(
             "button",

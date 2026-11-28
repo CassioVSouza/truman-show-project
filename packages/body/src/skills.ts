@@ -12,6 +12,7 @@ export const STARTING_SKILLS: Skills = {
   woodcutting: 10,
   fishing: 0,
   crafting: 0,
+  gardening: 0,
 };
 
 export const SKILL_LEARN_RATE = 6; // points per full-quality practice unit at level 0
@@ -48,12 +49,14 @@ const SKILL_PHRASE: Record<string, string> = {
   woodcutting: "gathering and cutting wood",
   fishing: "catching fish",
   crafting: "making things",
+  gardening: "coaxing plants up from the soil",
 };
 
 /** Short qualitative hints for [WHAT YOUR HANDS KNOW]: words only, no numbers. */
 export function skillHints(skills: Skills): string[] {
   const out: string[] = [];
-  for (const [name, level] of Object.entries(skills)) {
+  // Saved bodies may predate a skill: missing entries default to 0 (migration-safe).
+  for (const [name, level] of Object.entries({ ...STARTING_SKILLS, ...skills })) {
     const phrase = SKILL_PHRASE[name];
     if (!phrase) continue;
     const band = HINT_BANDS.find(([max]) => level < max);

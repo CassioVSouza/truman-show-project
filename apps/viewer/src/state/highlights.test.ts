@@ -84,6 +84,21 @@ describe("selectHighlights", () => {
     );
   });
 
+  it("covers notes, maps, unsent drafts, building and gardening", () => {
+    const out = selectHighlights([
+      entry("note", {}, 1),
+      entry("map", {}, 2),
+      entry("draft", { sent: false }, 3),
+      entry("build", { structure: "lean_to" }, 4),
+      entry("garden", {}, 5),
+      act("write_note", {}, 6),
+    ]);
+    expect(new Set(out.map((h) => h.type))).toEqual(
+      new Set(["note", "map", "draft", "build", "garden"]),
+    );
+    expect(out.find((h) => h.type === "build")?.subject).toBe("lean_to");
+  });
+
   it("suppresses repeated reading of one site and searches inside the cooldown", () => {
     const out = selectHighlights([
       act("read_page", { url: "https://example.org/a" }, 1),

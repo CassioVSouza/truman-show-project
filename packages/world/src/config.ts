@@ -1,5 +1,6 @@
 // All tunable numbers of the world live here. Tune rates; never inject story.
 import type { NodeKind, Season, WeatherKind } from "./types";
+import { BUILDING } from "./building";
 import {
   EXPANSION,
   EXT_ITEM_DEFS,
@@ -270,6 +271,7 @@ export const WORLD_CONFIG = {
   },
   occupancy: { cell: 2, half: 40 },
   expansion: EXPANSION, // decision 53
+  building: BUILDING, // decision 60 (slice B)
 };
 
 export type WorldConfig = typeof WORLD_CONFIG;

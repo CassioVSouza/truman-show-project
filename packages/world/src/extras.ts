@@ -169,7 +169,7 @@ export function placeAt(w: WorldState, p: Vec, cfg: WorldConfig = WORLD_CONFIG):
 export function migrateWorld(w: WorldState, cfg: WorldConfig = WORLD_CONFIG): WorldState {
   const from = w.ext?.layer ?? 0;
   const to = cfg.expansion.layer;
-  if (from >= to) return w;
+  if (from >= to) return addBuilding(w);
   const have = new Set(w.nodes.map((n) => n.id));
   const season = seasonAt(w.t, cfg);
   const ramp = abundanceRamp(w.t, cfg);
@@ -180,5 +180,11 @@ export function migrateWorld(w: WorldState, cfg: WorldConfig = WORLD_CONFIG): Wo
       added.push({ ...n, amount: effectiveCapacity(n, season, ramp) });
     }
   }
-  return { ...w, nodes: [...w.nodes, ...added], ext: { layer: to } };
+  return addBuilding({ ...w, nodes: [...w.nodes, ...added], ext: { layer: to } });
+}
+
+/** Slice B (decision 60): worlds saved before it get empty structures and plots, once. */
+function addBuilding(w: WorldState): WorldState {
+  if (w.structures && w.plots) return w;
+  return { ...w, structures: w.structures ?? [], plots: w.plots ?? [] };
 }

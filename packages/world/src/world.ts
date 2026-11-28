@@ -8,6 +8,7 @@ import {
   ITEM_DEFS,
   type WorldConfig,
 } from "./config";
+import { decayStructures, growPlots, structureShelter } from "./buildingState";
 import { CANOPY_KINDS } from "./expansion";
 import { extraNodesOf, migrateWorld, placeAt, placesOf } from "./extras";
 import { burn, burnRate, fireHeat, fireState } from "./fire";
@@ -96,7 +97,7 @@ export function walkMapOf(w: WorldState, cfg: WorldConfig = WORLD_CONFIG): World
  */
 export function advance(w: WorldState, toT: number, cfg: WorldConfig = WORLD_CONFIG): WorldState {
   if (toT <= w.t) return w;
-  let { nodes, fires, cabinIntegrity } = w;
+  let { nodes, fires, cabinIntegrity, structures, plots } = w;
   let cursor = w.t;
   while (cursor < toT) {
     const nextH = nextHourT(w, cursor);
@@ -110,6 +111,8 @@ export function advance(w: WorldState, toT: number, cfg: WorldConfig = WORLD_CON
     cursor = segEnd;
     if (cursor === nextH) {
       nodes = regrowStep(nodes, w, cursor, cfg);
+      if (structures?.length) structures = decayStructures(structures, w, cursor, cfg);
+      if (plots?.length) plots = growPlots(plots, w, cursor, cfg);
       const wx = weatherAt(w, cursor - 1, cfg);
       const s = cfg.shelter;
       cabinIntegrity = Math.max(
@@ -122,7 +125,15 @@ export function advance(w: WorldState, toT: number, cfg: WorldConfig = WORLD_CON
       }
     }
   }
-  return { ...w, t: toT, nodes, fires, cabinIntegrity };
+  return {
+    ...w,
+    t: toT,
+    nodes,
+    fires,
+    cabinIntegrity,
+    ...(structures ? { structures } : {}),
+    ...(plots ? { plots } : {}),
+  };
 }
 
 /** Predict visual state changes using the same weather and fuel burn as world advancement. */
@@ -164,10 +175,12 @@ export function shelterAt(
   if (insideCabin(map, p)) return { kind: "cabin", quality: s.cabinQuality * w.cabinIntegrity };
   const place = placeAt(w, p, cfg);
   if (place?.type === "cave") return { kind: "canopy", quality: cfg.expansion.caveQuality };
+  const built = structureShelter(w, p, cfg);
   for (const n of w.nodes) {
     if (CANOPY_KINDS.includes(n.kind) && dist(n, p) <= s.canopyRadius)
-      return { kind: "canopy", quality: s.canopyQuality };
+      return { kind: "canopy", quality: Math.max(s.canopyQuality, built) };
   }
+  if (built > 0) return { kind: "canopy", quality: built };
   return { kind: "open", quality: 0 };
 }
 

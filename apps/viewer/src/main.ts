@@ -715,7 +715,9 @@ class ViewerApp {
         ["actions", t(this.lang, "navActions")],
         ["memories", t(this.lang, "navMemories")],
         ["questions", t(this.lang, "navQuestionsLessons")],
+        ["mind", t(this.lang, "navMind")],
         ["searches", t(this.lang, "navSearches")],
+        ["notes", t(this.lang, "navNotes")],
       ];
       for (const [id, label] of lifeTabs) {
         const isActive =
@@ -1223,7 +1225,9 @@ class ViewerApp {
         actions: t(this.lang, "navActions"),
         memories: t(this.lang, "navMemories"),
         questions: t(this.lang, "navQuestionsLessons"),
+        mind: t(this.lang, "navMind"),
         searches: t(this.lang, "navSearches"),
+        notes: t(this.lang, "navNotes"),
       };
       return this.lifeTab === "live" ? t(this.lang, "navLive") : titles[this.lifeTab];
     }
@@ -1295,7 +1299,9 @@ class ViewerApp {
         ["actions", t(this.lang, "navActions")],
         ["memories", t(this.lang, "navMemories")],
         ["questions", t(this.lang, "navQuestionsLessons")],
+        ["mind", t(this.lang, "navMind")],
         ["searches", t(this.lang, "navSearches")],
+        ["notes", t(this.lang, "navNotes")],
       ];
       for (const [id, label] of lifeTabs) {
         switcher.appendChild(

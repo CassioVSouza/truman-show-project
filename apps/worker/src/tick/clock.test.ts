@@ -264,4 +264,44 @@ describe("4x world time (Decision 44)", () => {
     expect(await run(6)).toMatchObject({ mode: "thrifty", step: "continuing", llm_calls: 0 });
     expect(await run(9)).toMatchObject({ mode: "thrifty", step: "decided" });
   });
+
+  test("a persisted fractional clock gap clears and decisions resume in thrifty mode", async () => {
+    const db = new SimDb();
+    const mind = genesis(7, BASE, 4);
+    // Clock values from the stalled tick at 21:30 UTC. The world was 0.0008 minutes ahead.
+    mind.clock_anchor_ms = Date.parse("2026-11-27T00:00:07.009Z");
+    mind.clock_anchor_t = 357.9864333333333;
+    mind.body.t = 11278.813900000001;
+    mind.world.t = 11278.8147;
+    mind.last_decision_ms = Date.parse("2026-11-28T18:06:19Z");
+    db.kv["mind"] = mind;
+    db.kv["budget"] = {
+      day: "2026-11-28",
+      llm_calls: 154,
+      search_calls: 22,
+      fetch_calls: 0,
+      early_ticks: 0,
+      fail_streak: 0,
+      exhausted: [],
+    };
+
+    const providers = [thinkProvider()];
+    const firstSlot = Date.parse("2026-11-28T21:33:19Z");
+    const run = (minutesAfterFirstSlot: number) => {
+      const scheduledAtMs = firstSlot + minutesAfterFirstSlot * MIN;
+      return runMindTick({
+        db,
+        log: new LogWriter(),
+        rows: new MemoryRows(),
+        providers,
+        scheduledAtMs,
+        now: () => new Date(scheduledAtMs + 421),
+      });
+    };
+
+    expect(await run(0)).toMatchObject({ mode: "thrifty", step: "decided", llm_calls: 1 });
+    expect(db.mind!.body.t).toBeCloseTo(db.mind!.world.t, 6);
+    expect(await run(3)).toMatchObject({ mode: "thrifty", step: "continuing", llm_calls: 0 });
+    expect(await run(6)).toMatchObject({ mode: "thrifty", step: "decided", llm_calls: 1 });
+  });
 });

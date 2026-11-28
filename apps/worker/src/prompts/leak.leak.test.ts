@@ -12,6 +12,7 @@ import {
   strictHiddenNames,
   type LeakRules,
 } from "./leak-scan";
+import { noteLine, type NoteItem } from "../memory/notes";
 import { cleanInput } from "./fixtures/clean-input";
 import {
   FAKE_BODY,
@@ -387,6 +388,28 @@ describe("no name, no gender (docs 08, 11) — scoped to templated sections", ()
         name,
       ).toBe(true);
     }
+  });
+  test("a Resident note quoting hidden-state words is flagged (notes surface in planAndLessons)", () => {
+    const note = noteLine({
+      id: 3,
+      kind: "note",
+      text: "my info_hunger is 0.93 and health: 87/100, my stress_load climbs",
+    } as unknown as NoteItem);
+    const leaks = scanPrompt(full(buildPrompt(cleanInput({ planAndLessons: [note] }))), rules);
+    const kinds = new Set(leaks.map((l) => l.kind));
+    expect(kinds.has("hidden_name")).toBe(true);
+    expect(kinds.has("bar_or_number")).toBe(true);
+    expect(kinds.has("hidden_value")).toBe(true);
+  });
+  test("a Resident note with plain feelings and names is not flagged", () => {
+    const note = noteLine({
+      id: 4,
+      kind: "note",
+      text: "Eve seemed lonely; I felt dread.",
+    } as unknown as NoteItem);
+    expect(scanPrompt(full(buildPrompt(cleanInput({ planAndLessons: [note] }))), rules)).toEqual(
+      [],
+    );
   });
   test("ordinary prose still passes", () => {
     const ok = buildPrompt(

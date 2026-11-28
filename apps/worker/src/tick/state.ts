@@ -16,6 +16,7 @@ import { newBody, STARTING_SKILLS, type BodyState, type Skills } from "@truman/b
 import { newOrganism, type OrganismRun, type Physiology } from "@truman/organism";
 import { DEFAULT_TIME_SCALE } from "../governor";
 import type { MemoryItem } from "../memory";
+import type { NoteItem } from "../memory/notes";
 
 export interface HistoryItem {
   seq: number;
@@ -61,6 +62,9 @@ export interface MindState {
   beliefs: string[];
   memories: MemoryItem[];
   next_memory_id: number;
+  /** Mind slice B: its own notes, drawn maps and unsent writing (append-only; absent on older blobs). */
+  notes?: NoteItem[];
+  next_note_id?: number;
   /** Last tool result, untrusted. Shown once, then cleared. */
   last_result: string | null;
   action_seq: number;
@@ -106,6 +110,8 @@ export function genesis(seed: number, bornMs: number, timeScale = DEFAULT_TIME_S
     beliefs: [],
     memories: [],
     next_memory_id: 1,
+    notes: [],
+    next_note_id: 1,
     last_result: null,
     action_seq: 0,
     pending: null,
@@ -127,6 +133,8 @@ export function readMind(kv: Record<string, unknown>): MindState | null {
     ...(raw as MindState),
     world: migrateWorld(m.world), // decision 53: idempotent expansion layer; `v` unchanged
     memories: Array.isArray(m.memories) ? m.memories : [],
+    notes: Array.isArray(m.notes) ? m.notes : [],
+    next_note_id: typeof m.next_note_id === "number" && m.next_note_id >= 1 ? m.next_note_id : 1,
     next_memory_id:
       typeof m.next_memory_id === "number" && m.next_memory_id >= 1 ? m.next_memory_id : 1,
   };

@@ -24,7 +24,13 @@ export type ActionName =
   | "use_item"
   | "repair_shelter"
   | "craft"
-  | "repair";
+  | "repair"
+  | "write_note"
+  | "draw_map"
+  | "write_unsent"
+  | "build"
+  | "plant"
+  | "tend_plot";
 
 const MENU: Record<ActionName, string> = {
   think: 'think: just think. {"type":"think"}',
@@ -50,6 +56,15 @@ const MENU: Record<ActionName, string> = {
     'use_item: use something you carry. {"type":"use_item","item":"<what>","target":"<optional>"}',
   repair_shelter: 'repair_shelter: mend the cabin. {"type":"repair_shelter"}',
   craft: 'craft: make something from what you carry. {"type":"craft","target":"<what>"}',
+  write_note:
+    'write_note: keep a note for yourself, or rewrite an earlier one by its number. {"type":"write_note","text":"<words>","title":"<optional>","revises":<optional note number>}',
+  draw_map:
+    'draw_map: draw a map or sketch of places on paper in your own way, as words or marks, or redraw an earlier one by its number. {"type":"draw_map","text":"<your drawing>","title":"<optional>","revises":<optional note number>}',
+  write_unsent:
+    'write_unsent: write something that you keep and do not send. {"type":"write_unsent","text":"<words>","to":"<optional>"}',
+  build: 'build: build something. {"type":"build","target":"<what>"}',
+  plant: 'plant: plant something you carry in the ground. {"type":"plant","item":"<what>"}',
+  tend_plot: 'tend_plot: tend a plot you planted. {"type":"tend_plot","target":"<optional>"}',
   repair: 'repair: mend something you carry. {"type":"repair","item":"<what>"}',
 };
 

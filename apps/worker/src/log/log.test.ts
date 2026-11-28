@@ -23,6 +23,10 @@ describe("log writer", () => {
     expect(rows[3]).toMatchObject({ caused_by: 41 });
     expect(rows[0]).not.toHaveProperty("caused_by_ref");
   });
+  test("slice A/B life events are categorised life so Highlights can see them", () => {
+    for (const k of ["craft", "repair", "break", "memory_fade", "build", "garden"] as const)
+      expect(categoryOf(k)).toBe("life");
+  });
   test("every contract kind has a category, and entries can never be written hidden", () => {
     for (const k of LogKind.options) expect(categoryOf(k)).toBe(LIFE_KINDS.has(k) ? "life" : "lab");
     const log = new LogWriter();

@@ -8,6 +8,11 @@ export type HighlightType =
   | "first_place"
   | "craft"
   | "repair"
+  | "note"
+  | "map"
+  | "draft"
+  | "build"
+  | "garden"
   | "tool_broke"
   | "memory_faded"
   | "memory_revived"
@@ -42,12 +47,23 @@ export const HIGHLIGHT_CONFIG = {
     "write_journal",
     "craft",
     "repair",
+    "build",
+    "plant",
+    "tend_plot",
+    "write_note",
+    "draw_map",
+    "write_unsent",
   ] as readonly string[],
   score: {
     first_action: 3,
     first_place: 3,
     craft: 3,
     repair: 3,
+    note: 2,
+    map: 3,
+    draft: 3,
+    build: 4,
+    garden: 3,
     tool_broke: 3,
     memory_faded: 2,
     memory_revived: 3,
@@ -66,6 +82,11 @@ export const HIGHLIGHT_CONFIG = {
     reading: Infinity, // keyed by site: only a new site counts
     craft: 6, // keyed by item
     repair: 6,
+    note: 3,
+    map: 3,
+    draft: 3,
+    build: 3,
+    garden: 6,
     tool_broke: 6,
     memory_faded: 6,
     memory_revived: 6,
@@ -127,6 +148,16 @@ function classify(entry: LogEntry): Candidate | null {
       const item = str(data["item"]);
       return { type: entry.kind, subject: item, key: `${entry.kind}:${item ?? ""}` };
     }
+    case "note":
+    case "map":
+    case "draft":
+      return { type: entry.kind, subject: null, key: entry.kind };
+    case "build": {
+      const what = str(data["item"]) ?? str(data["structure"]);
+      return { type: "build", subject: what, key: `build:${what ?? ""}` };
+    }
+    case "garden":
+      return { type: "garden", subject: null, key: "garden" };
     case "break": {
       const item = str(data["item"]);
       return { type: "tool_broke", subject: item, key: `break:${item ?? ""}` };

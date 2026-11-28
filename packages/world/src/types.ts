@@ -48,6 +48,28 @@ export interface WorldExt {
   layer: number;
 }
 
+/** A persistent thing the Resident built (slice B). Static position, integrity wears with weather. */
+export interface Structure {
+  id: string;
+  kind: string; // key into BUILDING.structures
+  x: number;
+  z: number;
+  builtAt: number; // t
+  integrity: number; // 0..1, 0 is a ruin (kept, can be mended)
+}
+
+/** One planted spot (slice B). Growth is rate based; care and health are hidden world state. */
+export interface Plot {
+  id: string;
+  crop: string; // key into BUILDING.crops
+  x: number;
+  z: number;
+  plantedAt: number;
+  growth: number; // 0..1, ripe at 1
+  care: number; // 0..1, decays; tending raises it
+  health: number; // 0..1, 0 is withered
+}
+
 export interface ResourceNode {
   id: string;
   kind: NodeKind;
@@ -82,6 +104,9 @@ export interface WorldState {
   nextFireId: number;
   /** Absent on worlds saved before decision 53; added (idempotently) by migrateWorld. `v` stays 1. */
   ext?: WorldExt;
+  /** Slice B. Absent before migration to expansion layer 2; migrateWorld sets both to []. */
+  structures?: Structure[];
+  plots?: Plot[];
 }
 
 export interface Pose extends Vec {
