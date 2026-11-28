@@ -418,4 +418,32 @@ BEGIN
   END IF;
 END $$;
 
+-- memory soft fade (migration 0010, decisions 52-53): additive columns default safely, nothing deletable, new tables closed
+DO $$
+DECLARE old_id bigint; faded_id bigint;
+BEGIN
+  -- a row written the old way (as tick_commit does today) gets safe defaults
+  INSERT INTO memories (kind, text, importance) VALUES ('experience', 'an old memory written before 0010', 0.4) RETURNING id INTO old_id;
+  PERFORM pg_temp.assert((SELECT faded_at IS NULL AND strength = 1 AND origin_ids = '{}' AND superseded_by IS NULL FROM memories WHERE id = old_id), 'old memory rows default to active');
+  -- soft fade and revival are plain UPDATEs, the row stays
+  UPDATE memories SET faded_at = now(), strength = 0.05 WHERE id = old_id;
+  PERFORM pg_temp.assert((SELECT faded_at IS NOT NULL FROM memories WHERE id = old_id), 'memory can fade');
+  UPDATE memories SET faded_at = NULL, strength = 0.9, recall_count = recall_count + 1 WHERE id = old_id;
+  PERFORM pg_temp.assert((SELECT faded_at IS NULL AND strength = 0.9 FROM memories WHERE id = old_id), 'memory can be revived');
+  -- a dream records what it was recombined from; supersession is a reference, not a delete
+  INSERT INTO memories (kind, text, origin_ids) VALUES ('dream', 'In a dream: a recombined scene', ARRAY[old_id]) RETURNING id INTO faded_id;
+  UPDATE memories SET superseded_by = faded_id WHERE id = old_id;
+  PERFORM pg_temp.assert((SELECT origin_ids = ARRAY[old_id] FROM memories WHERE id = faded_id), 'dream origin_ids stored');
+  BEGIN UPDATE memories SET strength = 1.5 WHERE id = old_id; PERFORM pg_temp.assert(false, 'strength out of range accepted'); EXCEPTION WHEN check_violation THEN NULL; END;
+  -- notes and habits exist, RLS on, no policies, defaults sane
+  INSERT INTO notes (text) VALUES ('a note') ;
+  INSERT INTO habits (pattern) VALUES ('a pattern');
+  PERFORM pg_temp.assert((SELECT NOT hidden AND kind = 'note' FROM notes LIMIT 1) AND (SELECT NOT hidden AND times_seen = 1 AND strength = 0 FROM habits LIMIT 1), 'notes/habits defaults');
+  PERFORM pg_temp.assert((SELECT bool_and(relrowsecurity) FROM pg_class WHERE oid IN ('notes'::regclass, 'habits'::regclass)), 'notes/habits have RLS');
+  PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename IN ('notes','habits','memories')), 'no policies on notes/habits/memories');
+  PERFORM pg_temp.assert(has_table_privilege('service_role', 'notes', 'SELECT,INSERT,UPDATE') AND has_table_privilege('service_role', 'habits', 'SELECT,INSERT,UPDATE'), 'service_role S/I/U on notes/habits');
+  PERFORM pg_temp.assert(NOT has_table_privilege('service_role', 'memories', 'DELETE') AND NOT has_table_privilege('service_role', 'notes', 'DELETE') AND NOT has_table_privilege('service_role', 'habits', 'TRUNCATE'), 'no delete on memories/notes/habits');
+  PERFORM pg_temp.assert(NOT has_table_privilege('anon', 'notes', 'SELECT') AND NOT has_table_privilege('authenticated', 'habits', 'SELECT') AND NOT has_table_privilege('anon', 'memories', 'UPDATE'), 'anon closed on notes/habits/memories');
+END $$;
+
 SELECT 'ALL TESTS PASSED' AS result;

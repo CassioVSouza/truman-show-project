@@ -1,3 +1,4 @@
+import { generateExtras } from "@truman/world";
 import {
   SCHEMA_VERSION,
   type ContextResponse,
@@ -19,6 +20,13 @@ export const DEMO_SNAPSHOT: Snapshot = {
   world: {
     seed: 104729,
     weather: "clear",
+    places: generateExtras(104729, 1).places.map(({ id, type, x, z, radius }) => ({
+      id,
+      type,
+      x,
+      z,
+      radius,
+    })),
     entities: [
       { id: "hearth_fire", type: "fire", x: 2.0, z: 0.7, appearance: { state: "burning" } },
       { id: "woodpile_1", type: "woodpile", x: 2.0, z: 1.5, appearance: { amount: 14 } },
@@ -201,6 +209,20 @@ export const DEMO_EVENTS: Event[] = [
     kind: "world",
     data: { weather: "clear", time_of_day: "day" },
     log_id: 106,
+  },
+  {
+    v: SCHEMA_VERSION,
+    seq: 45,
+    t_start: isoAt(86),
+    t_end: isoAt(89),
+    actor: "resident",
+    kind: "gather",
+    data: {
+      target: "tall fibrous plants",
+      gained: [{ item: "fibre", qty: 2 }],
+      node_kind: "fibre_plant",
+    },
+    log_id: 107,
   },
 ];
 

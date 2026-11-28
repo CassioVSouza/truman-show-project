@@ -1,5 +1,5 @@
 import type { Event, ReplaySnapshot, Snapshot } from "@truman/contracts";
-import { generateMap, insideCabin, WORLD_CONFIG, type WorldMap } from "@truman/world";
+import { generateMap, insideCabin, WORLD_CONFIG, type Place, type WorldMap } from "@truman/world";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
@@ -9,6 +9,7 @@ import {
   type TimelineState,
   type TimeOfDay,
 } from "../state/timeline";
+import { buildExpansion, expansionNodes, hillFloorY } from "./expansionScene";
 import { FireProps } from "./fireProps";
 import { restPose } from "./restPose";
 import {
@@ -153,6 +154,8 @@ export class WorldScene {
 
   private readonly sceneryBatches: SceneryBatch[] = [];
   private currentMap: WorldMap | null = null;
+  private currentPlaces: Place[] = [];
+  private placesKey = "";
   private cameraMode: CameraMode = "follow";
   private latestState: TimelineState | null = null;
   private latestStateReceivedAt = 0;
@@ -223,8 +226,20 @@ export class WorldScene {
     anchors: readonly ReplaySnapshot[] = [],
   ): void {
     const { seed } = snapshot.world;
-    if (this.currentMap?.seed !== seed) {
+    // Optional on older payloads: no places means no expansion content (decisions 52-53).
+    const places: Place[] = (snapshot.world.places ?? []).map((p) => ({
+      id: p.id,
+      type: p.type as Place["type"],
+      x: p.x,
+      z: p.z,
+      radius: p.radius,
+      layer: 1,
+    }));
+    const key = JSON.stringify(places);
+    if (this.currentMap?.seed !== seed || this.placesKey !== key) {
       this.currentMap = generateMap(seed);
+      this.currentPlaces = places;
+      this.placesKey = key;
       this.rebuildWorld(this.currentMap);
     }
     const corridors = sceneryCorridors(this.currentMap, snapshot, events, anchors);
@@ -318,7 +333,7 @@ export class WorldScene {
     if (insideCabin(this.currentMap, { x, z })) {
       return CABIN_FLOOR_HEIGHT;
     }
-    return 0;
+    return hillFloorY(this.currentPlaces, x, z);
   }
 
   private rebuildWorld(map: WorldMap): void {
@@ -351,8 +366,38 @@ export class WorldScene {
     this.buildResourceNodes(map, rng);
     this.buildValleyDetails(map, rng);
 
+    // 6b. Expansion places and node kinds (absent on older snapshots)
+    this.buildExpansionContent(map);
+
     // 7. Layered low-poly mountain ring encircling the valley
     this.buildMountainRing(map.radius, rng);
+  }
+
+  private buildExpansionContent(map: WorldMap): void {
+    if (this.currentPlaces.length === 0) return;
+    const nodes = expansionNodes(map.seed, this.currentPlaces);
+    const built = buildExpansion(map.seed, this.currentPlaces, nodes);
+    this.worldGroup.add(built.group);
+    this.waterMeshes.push(...built.waters);
+    for (const { footprints, meshes } of built.scenery) this.registerScenery(footprints, ...meshes);
+    const extRng = makeSeededRng(map.seed ^ 0x7e57);
+    this.buildResourceNodes({ ...map, nodes: built.baseKindNodes } as WorldMap, extRng);
+    this.addConiferInstances(built.pines, extRng, 1.0, 1.4, false, [0x2a5a4a, 0x2f6450, 0x244f40]);
+  }
+
+  focusPlace(type: string): void {
+    const p = this.currentPlaces.find((pl) => pl.type === type);
+    if (!p) return;
+    this.cameraMode = "world";
+    const y = hillFloorY(this.currentPlaces, p.x, p.z);
+    const away = Math.atan2(p.x, p.z);
+    const d = p.radius * 1.9 + 5;
+    this.camera.position.set(
+      p.x + Math.sin(away) * d * 0.55 + 3,
+      y + d * 0.75,
+      p.z + Math.cos(away) * d * 0.55 + 3,
+    );
+    this.controls.target.set(p.x, y + 0.8, p.z);
   }
 
   private buildGround(map: WorldMap): void {
@@ -1237,11 +1282,12 @@ export class WorldScene {
   }
 
   private addConiferInstances(
-    positions: ReadonlyArray<{ x: number; z: number }>,
+    positions: ReadonlyArray<{ x: number; z: number; y?: number }>,
     rng: () => number,
     minScale: number,
     maxScale: number,
     decorative = false,
+    palette?: number[],
   ): void {
     if (positions.length === 0) return;
 
@@ -1266,7 +1312,7 @@ export class WorldScene {
     tier2.castShadow = true;
     tier3.castShadow = true;
 
-    const greens = [0x264e2e, 0x2e5b34, 0x356438, 0x22462a, 0x3d6b3b];
+    const greens = palette ?? [0x264e2e, 0x2e5b34, 0x356438, 0x22462a, 0x3d6b3b];
     const dummy = new THREE.Object3D();
     const col = new THREE.Color();
     const footprints: SceneryFootprint[] = [];
@@ -1282,22 +1328,23 @@ export class WorldScene {
 
       dummy.rotation.set(0, rotY, 0);
 
-      dummy.position.set(p.x, 0.95 * s + canopyLift * 0.5, p.z);
+      const y0 = p.y ?? 0;
+      dummy.position.set(p.x, y0 + 0.95 * s + canopyLift * 0.5, p.z);
       dummy.scale.set(s, s + canopyLift / 1.9, s);
       dummy.updateMatrix();
       trunks.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(p.x, (2.05 + 0.2 * hStretch) * s + canopyLift, p.z);
+      dummy.position.set(p.x, y0 + (2.05 + 0.2 * hStretch) * s + canopyLift, p.z);
       dummy.scale.set(s, s * hStretch, s);
       dummy.updateMatrix();
       tier1.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(p.x, (3.15 + 0.45 * hStretch) * s + canopyLift, p.z);
+      dummy.position.set(p.x, y0 + (3.15 + 0.45 * hStretch) * s + canopyLift, p.z);
       dummy.rotation.y = rotY + 0.45;
       dummy.updateMatrix();
       tier2.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(p.x, (4.15 + 0.65 * hStretch) * s + canopyLift, p.z);
+      dummy.position.set(p.x, y0 + (4.15 + 0.65 * hStretch) * s + canopyLift, p.z);
       dummy.rotation.y = rotY + 0.9;
       dummy.updateMatrix();
       tier3.setMatrixAt(i, dummy.matrix);
@@ -1333,6 +1380,9 @@ export class WorldScene {
       }
       for (const wp of Object.values(map.waypoints)) {
         if (dist2D(x, z, wp.x, wp.z) < 2.6 + minPad) return false;
+      }
+      for (const pl of this.currentPlaces) {
+        if (dist2D(x, z, pl.x, pl.z) < pl.radius * 1.5 + 1.5 + minPad) return false;
       }
       return true;
     };

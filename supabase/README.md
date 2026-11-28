@@ -1,7 +1,7 @@
 # Supabase: applying the migrations
 
 Migrations live in `supabase/migrations/` and must run in order:
-`0001_schema.sql`, `0002_security_and_functions.sql`, `0003_revoke_public_function_exec.sql`, `0004_grant_service_role.sql`, `0005_read_api.sql` (read API, translation cache and audited admin functions), then `0006_resident_genesis.sql` (one-time Resident creation). Run `supabase/tests/run.sh` with Docker to test all migrations locally.
+`0001_schema.sql`, `0002_security_and_functions.sql`, `0003_revoke_public_function_exec.sql`, `0004_grant_service_role.sql`, `0005_read_api.sql` (read API, translation cache and audited admin functions), then `0006_resident_genesis.sql` (one-time Resident creation). Run `supabase/tests/run.sh` with Docker to test all migrations locally. `supabase/tests/schema_test.sql` is for a throwaway LOCAL database ONLY (psql meta-commands, writes data, starts/kills a Resident); never paste it into the Supabase SQL editor. For the live DB use the read-only `supabase/tests/prod_readonly_check.sql`.
 
 Cloud project: `https://suadfgpoprtormoomqyw.supabase.co` (project ref `suadfgpoprtormoomqyw`).
 

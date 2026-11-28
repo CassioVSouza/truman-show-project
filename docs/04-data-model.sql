@@ -142,3 +142,10 @@ CREATE TABLE deaths (id bigserial PRIMARY KEY, died_at timestamptz NOT NULL, cau
 -- Phase 3
 CREATE TABLE materials (name text PRIMARY KEY, props jsonb NOT NULL);
 CREATE TABLE blueprints (id text PRIMARY KEY, name text NOT NULL, category text NOT NULL, components jsonb NOT NULL, visual jsonb NOT NULL, acoustic jsonb, durability real, efficiency real, discovered_at timestamptz NOT NULL DEFAULT now());
+
+-- Migration 0010 (decisions 52-53, mind slice A; additive, see supabase/migrations/0010_memory_fade.sql):
+--   memories + faded_at timestamptz, strength real (0..1, default 1), origin_ids bigint[], superseded_by bigint -> memories(id)
+--   notes(id, created_at, title, text, kind, revises, log_id, hidden)      -- unused until slice B
+--   habits(id, created_at, pattern, context, times_seen, strength, last_seen_at, hidden)  -- unused until slice C
+-- Forgetting is a soft fade: rows are never deleted; faded_at marks "out of recall", cleared on revival.
+

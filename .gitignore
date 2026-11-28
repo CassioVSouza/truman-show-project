@@ -46,3 +46,7 @@ graphify-out/20*/
 .claude/settings.local.json
 .claude/projects/
 *.tsbuildinfo
+
+# Local preview builds (owner testing, never committed)
+preview/
+apps/viewer/dist-preview/
