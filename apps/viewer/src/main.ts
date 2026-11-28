@@ -1,10 +1,4 @@
-import type {
-  Event,
-  LogEntry,
-  ReplaySnapshot,
-  SearchResponse,
-  Snapshot,
-} from "@truman/contracts";
+import type { Event, LogEntry, ReplaySnapshot, SearchResponse, Snapshot } from "@truman/contracts";
 import "./styles.css";
 import { ViewerBeat, getViewerToken } from "./api/viewerBeat";
 import { createViewerApiClient, type SnapshotFeedResult, type StatusPayload } from "./api/client";
@@ -28,11 +22,7 @@ import {
   type LivePlayback,
 } from "./state/livePlayback";
 import { mergeEntries, selectHighlights } from "./state/highlights";
-import {
-  hasUnseenPatchNotes,
-  markPatchNotesSeen,
-  PATCH_NOTES,
-} from "./state/patchNotes";
+import { hasUnseenPatchNotes, markPatchNotesSeen, PATCH_NOTES } from "./state/patchNotes";
 import { highlightLine } from "./ui/highlightText";
 import { clear, el, formatDateTime, formatTime } from "./ui/dom";
 import {
@@ -353,7 +343,12 @@ class ViewerApp {
       }
 
       // Remaining shortcuts only apply when modals/popups aren't blocking
-      if (!this.whatsNewEl.hidden || !this.contextModalEl.hidden || this.searchOpen || this.popupOpen)
+      if (
+        !this.whatsNewEl.hidden ||
+        !this.contextModalEl.hidden ||
+        this.searchOpen ||
+        this.popupOpen
+      )
         return;
 
       switch (action) {

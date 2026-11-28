@@ -25,16 +25,24 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
     id: "2026-11-28-a",
     date: "2026-11-28",
-    title: { en: "A bigger world and a richer inner life", "pt-BR": "Um mundo maior e uma vida interior mais rica" },
+    title: {
+      en: "A bigger world and a richer inner life",
+      "pt-BR": "Um mundo maior e uma vida interior mais rica",
+    },
     items: [
-      { en: "There are new places to explore beyond the cabin.", "pt-BR": "Há novos lugares para explorar além da cabana." },
+      {
+        en: "There are new places to explore beyond the cabin.",
+        "pt-BR": "Há novos lugares para explorar além da cabana.",
+      },
       {
         en: "The Resident can now make and mend tools, and tools can wear out.",
-        "pt-BR": "O Residente agora pode fazer e consertar ferramentas, e as ferramentas podem se desgastar.",
+        "pt-BR":
+          "O Residente agora pode fazer e consertar ferramentas, e as ferramentas podem se desgastar.",
       },
       {
         en: "Memories can fade over time, and they can come back when something reminds the Resident of them.",
-        "pt-BR": "As memórias podem se apagar com o tempo e voltar quando algo faz o Residente se lembrar delas.",
+        "pt-BR":
+          "As memórias podem se apagar com o tempo e voltar quando algo faz o Residente se lembrar delas.",
       },
       {
         en: "Dreams now mix old and new memories.",
@@ -42,11 +50,13 @@ export const PATCH_NOTES: readonly PatchNoteEntry[] = [
       },
       {
         en: "A new Highlights panel in the 3D view lists the latest notable moments. Click one to see the full entry.",
-        "pt-BR": "Um novo painel de Destaques na vista 3D mostra os últimos momentos marcantes. Clique em um para ver a entrada completa.",
+        "pt-BR":
+          "Um novo painel de Destaques na vista 3D mostra os últimos momentos marcantes. Clique em um para ver a entrada completa.",
       },
       {
         en: "A What's new page, which you are reading now, so you can see what changed after each update.",
-        "pt-BR": "Uma página de Novidades, que você está lendo agora, para ver o que mudou a cada atualização.",
+        "pt-BR":
+          "Uma página de Novidades, que você está lendo agora, para ver o que mudou a cada atualização.",
       },
     ],
   },
