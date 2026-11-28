@@ -27,6 +27,8 @@ import {
   toMemoryRow,
   type MemoryKind,
 } from "../memory";
+import { addNote, recallNotes } from "../memory/notes";
+import { noteWarnEntry } from "../prompts";
 import {
   ALL_ACTIONS,
   buildDreamPrompt,
@@ -107,6 +109,12 @@ export function describeChoice(a: ActionT): string {
       return `to look closely at ${a.target}`;
     case "write_journal":
       return "to write in my journal";
+    case "write_note":
+      return "to write a note";
+    case "draw_map":
+      return "to draw a map";
+    case "write_unsent":
+      return "to write something I will not send";
     case "rest":
       return "to rest";
     case "web_search":
@@ -143,6 +151,12 @@ export function describeChoice(a: ActionT): string {
       return `to make ${a.target}`;
     case "repair":
       return `to mend ${a.item}`;
+    case "build":
+      return `to build ${a.target}`;
+    case "plant":
+      return `to plant ${a.item}`;
+    case "tend_plot":
+      return "to look after what I planted";
   }
 }
 
@@ -358,6 +372,16 @@ async function inner(
       : (tNow - mind.last_decision_t) / prevScale;
   const due = realSinceDecisionMin >= plan.decisionIntervalMin - 1e-6;
 
+  const gateWhy = {
+    alive: mind.body.alive,
+    busy,
+    due,
+    real_since_decision_min: Math.round(realSinceDecisionMin * 100) / 100,
+    allow_decide: plan.allowDecide,
+    all_out: client.allOut,
+    llm_calls_left: plan.llmCallsLeft,
+    providers: deps.providers.length,
+  };
   if (
     mind.body.alive &&
     !busy &&
@@ -391,7 +415,14 @@ async function inner(
       handsKnow: senses.handsKnow,
       perception: senses.perception,
       history: historyLines(mind, cog.historyN),
-      planAndLessons: planLines(mind),
+      planAndLessons: [
+        ...planLines(mind),
+        ...recallNotes(mind.notes ?? [], {
+          queryText: recallQuery,
+          nowT: mind.world.t,
+          limit: Math.max(3, cog.memoryN),
+        }).lines,
+      ],
       memories: recall.lines,
       lastResult: mind.last_result,
       availableActions: menuLines(available),
@@ -604,6 +635,40 @@ async function inner(
           causedBy: actionRef,
         });
       }
+      if (
+        out.ok &&
+        (action.type === "write_note" ||
+          action.type === "draw_map" ||
+          action.type === "write_unsent")
+      ) {
+        const kind =
+          action.type === "draw_map" ? "map" : action.type === "write_unsent" ? "draft" : "note";
+        const added = addNote(mind.notes ?? [], mind.next_note_id ?? 1, mind.world.t, {
+          kind,
+          text: action.text,
+          title: action.type === "write_unsent" ? null : (action.title ?? null),
+          to: action.type === "write_unsent" ? (action.to ?? null) : null,
+          revises: action.type === "write_unsent" ? null : (action.revises ?? null),
+        });
+        mind = { ...mind, notes: added.notes, next_note_id: added.next_id };
+        // Public, append-only log (hard rule 6). Unsent writing is never sent; it is only written down.
+        log.add({
+          kind,
+          text: action.text,
+          data: {
+            action_seq: seq,
+            note_id: added.note.id,
+            title: added.note.title,
+            to: added.note.to,
+            revises: added.note.revises,
+            sent: kind === "draft" ? false : undefined,
+          },
+          causedBy: actionRef,
+        });
+        // Decision 64: log-only Lab warning if the note quotes hidden-state words. Never alters the text.
+        const warn = noteWarnEntry(added.note);
+        if (warn) log.add({ ...warn, causedBy: actionRef });
+      }
       if (action.type === "write_journal")
         log.add({
           kind: "journal",
@@ -629,6 +694,25 @@ async function inner(
           kind: out.facts.work,
           text: out.text,
           data: { action_seq: seq, item: out.facts.item, qty: out.facts.qty ?? null },
+          causedBy: outcomeRef,
+        });
+      if (out.ok && out.facts.work === "build" && out.facts.item)
+        log.add({
+          kind: "build",
+          text: out.text,
+          data: { action_seq: seq, item: out.facts.item, structure: out.facts.structure ?? null },
+          causedBy: outcomeRef,
+        });
+      if (out.ok && out.facts.work === "garden")
+        log.add({
+          kind: "garden",
+          text: out.text,
+          data: {
+            action_seq: seq,
+            plot: out.facts.plot ?? null,
+            item: out.facts.item ?? null,
+            qty: out.facts.gathered ?? null,
+          },
           causedBy: outcomeRef,
         });
       if (typeof out.facts.broke === "string")
@@ -726,9 +810,15 @@ async function inner(
       }
 
       // ---- memory encoding (Resident's own words + state at encoding; never raw untrusted web text) ----
-      if (action.type === "write_journal") {
+      if (
+        action.type === "write_journal" ||
+        (out.ok &&
+          (action.type === "write_note" ||
+            action.type === "draw_map" ||
+            action.type === "write_unsent"))
+      ) {
         encodeMemory("reflection", action.text, 0.65, {
-          topic: "journal",
+          topic: action.type === "write_journal" ? "journal" : action.type.replace("write_", ""),
           appraisal: ap.appraisal as unknown as Record<string, unknown>,
           causedBy: outcomeRef,
         });
@@ -877,7 +967,7 @@ async function inner(
   log.add({
     kind: "governor",
     text: `mode ${mode}; step ${step}`,
-    data: { mode, step, pressure: plan.pressure, llm_calls: client.calls },
+    data: { mode, step, pressure: plan.pressure, llm_calls: client.calls, gate: gateWhy },
   });
 
   const budget = applyUsage(plan.budget, {

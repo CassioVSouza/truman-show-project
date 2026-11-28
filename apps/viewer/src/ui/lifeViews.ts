@@ -1,7 +1,8 @@
 import type { ViewerApiClient } from "../api/client";
 import type { SearchHistoryItem } from "../api/demoData";
-import { t, toApiLang, type UiLang } from "../i18n";
+import { kindLabel, t, toApiLang, type UiLang } from "../i18n";
 import { clear, el, formatDateTime } from "./dom";
+import { renderMindTab } from "./mindMap";
 import {
   bindTranslation,
   entityFallback,
@@ -11,7 +12,15 @@ import {
 } from "./translatable";
 
 export type LifeTab =
-  "live" | "thoughts" | "journal" | "actions" | "memories" | "questions" | "searches";
+  | "live"
+  | "thoughts"
+  | "journal"
+  | "actions"
+  | "memories"
+  | "questions"
+  | "mind"
+  | "searches"
+  | "notes";
 
 function str(v: unknown): string {
   if (typeof v === "string") return v;
@@ -147,6 +156,10 @@ export async function renderLifeTab(
   lang: UiLang,
   onInspectContext: (entryId: number) => void,
 ): Promise<void> {
+  if (tab === "mind") {
+    await renderMindTab(container, api, lang, onInspectContext);
+    return;
+  }
   clear(container);
   container.appendChild(el("p", { class: "muted-note" }, t(lang, "loading")));
 
@@ -316,6 +329,62 @@ export async function renderLifeTab(
           ),
           actionText.p,
           details,
+        ),
+      );
+    }
+    container.appendChild(list);
+    return;
+  }
+
+  if (tab === "notes") {
+    const kinds = ["note", "map", "draft", "build", "garden"];
+    const results = await Promise.all(
+      kinds.map((kind) => api.getLog({ kind, limit: 30, lang: toApiLang(lang) })),
+    );
+    clear(container);
+    const items = results
+      .flatMap((r) => r.items)
+      .sort((a, b) => b.id - a.id)
+      .slice(0, 60);
+    container.appendChild(el("p", { class: "muted-note" }, t(lang, "notesIntro")));
+    if (items.length === 0) {
+      container.appendChild(
+        el(
+          "p",
+          { class: "muted-note" },
+          t(lang, results.some((r) => r.error) ? "errorLoad" : "emptyState"),
+        ),
+      );
+      return;
+    }
+    const list = el("div", { class: "card-list" });
+    for (const item of items) {
+      const body = translatedParagraph(
+        "entry-text",
+        item.text,
+        lang,
+        item.translated ?? null,
+        entityFallback(api, "log_entries", item.id),
+      );
+      const title = str(item.data["title"]);
+      list.appendChild(
+        el(
+          "article",
+          { class: "entry-card" },
+          el(
+            "div",
+            { class: "entry-meta" },
+            el("span", { class: "tag tag-life" }, kindLabel(lang, item.kind)),
+            lang === "en" ? null : body.tag,
+            el("span", { class: "meta-ts" }, formatDateTime(item.ts)),
+            el(
+              "button",
+              { type: "button", class: "link-btn", onClick: () => onInspectContext(item.id) },
+              t(lang, "inspectContext"),
+            ),
+          ),
+          title ? el("strong", { class: "entry-title" }, title) : null,
+          body.p,
         ),
       );
     }

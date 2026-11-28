@@ -49,6 +49,9 @@ export const LIFE_KINDS: ReadonlySet<LogKindName> = new Set<LogKindName>([
   "outcome_review",
   "lesson",
   "journal",
+  "note",
+  "map",
+  "draft",
   "dream",
   "memory_write",
   "memory_recall",
@@ -59,6 +62,13 @@ export const LIFE_KINDS: ReadonlySet<LogKindName> = new Set<LogKindName>([
   "feeling_description",
   "perception",
   "sensation",
+  // decisions 53/60: visible things the Resident made, mended, lost, built or grew; no hidden state
+  "craft",
+  "repair",
+  "break",
+  "memory_fade",
+  "build",
+  "garden",
 ]);
 
 export const categoryOf = (kind: LogKindName): "life" | "lab" =>

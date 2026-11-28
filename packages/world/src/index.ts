@@ -11,6 +11,24 @@ export {
 export type { WorldConfig, NodeDef, ItemDef } from "./config";
 export { EXPANSION, RECIPES, CANOPY_KINDS } from "./expansion";
 export type { Recipe, PlaceDef } from "./expansion";
+export { BUILDING, SEED_ITEMS, GARDEN_WORDS } from "./building";
+export type { StructureDef, CropDef } from "./building";
+export {
+  decayStructures,
+  growPlots,
+  structureShelter,
+  structuresOf,
+  plotsOf,
+  plotStage,
+} from "./buildingState";
+export {
+  build,
+  plant,
+  tendPlot,
+  harvestPlot,
+  repairStructure,
+  matchStructure,
+} from "./buildingActions";
 export { generateExtras, placesOf, placeAt, extraNodesOf, migrateWorld } from "./extras";
 export type { Extras } from "./extras";
 export { hash32, rand01, rngFrom, strHash } from "./rng";

@@ -1,6 +1,6 @@
 import type { ContextResponse, LogEntry, SearchResponse } from "@truman/contracts";
 import type { ViewerApiClient } from "../api/client";
-import { t, toApiLang, type UiLang } from "../i18n";
+import { kindLabel, t, toApiLang, type UiLang } from "../i18n";
 import { clear, el, formatDateTime } from "./dom";
 import { entityFallback, translatedParagraph } from "./translatable";
 
@@ -114,7 +114,7 @@ export function renderSearchPalette(
             "div",
             { class: "entry-meta" },
             el("span", { class: `tag tag-${item.category}` }, item.category.toUpperCase()),
-            el("span", { class: "tag" }, item.kind),
+            el("span", { class: "tag" }, kindLabel(lang, item.kind)),
             lang === "en" ? null : res.tag,
             el("span", { class: "meta-ts tabular-num" }, formatDateTime(item.ts)),
             el(
@@ -165,7 +165,7 @@ function renderEntryMini(
     el(
       "div",
       { class: "entry-meta" },
-      el("span", { class: `tag tag-${entry.category}` }, entry.kind),
+      el("span", { class: `tag tag-${entry.category}` }, kindLabel(lang, entry.kind)),
       lang === "en" ? null : text.tag,
       el("span", { class: "meta-ts tabular-num" }, `#${entry.id} · ${formatDateTime(entry.ts)}`),
       el(
@@ -291,7 +291,7 @@ function renderContextModalContent(
       el(
         "div",
         { class: "entry-meta" },
-        el("span", { class: `tag tag-${ctx.entry.category}` }, ctx.entry.kind),
+        el("span", { class: `tag tag-${ctx.entry.category}` }, kindLabel(lang, ctx.entry.kind)),
         lang === "en" ? null : current.tag,
         el("span", { class: "meta-ts tabular-num" }, formatDateTime(ctx.entry.ts)),
       ),

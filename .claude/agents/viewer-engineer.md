@@ -21,6 +21,7 @@ Read first: `docs/09-logging-search-and-frontend-menus.md`, `docs/03-contracts.m
 - Mobile-friendly, performance-light (low-poly, instancing); no WebSockets required.
 - Track asset licences in `ASSETS.md`; CC0/free only.
 - The viewer only reads the public API; never embed secrets. Component tests where cheap; screenshot the app and check it before reporting done.
+
 ## Token economy (mandatory)
 - **graphify first**: before grepping or reading many files, check `graphify-out/GRAPH_REPORT.md` and use `graphify query "<question>"`, `graphify path "A" "B"` or `graphify explain "X"` to locate things. Open only the files the graph points to. If `graphify-out/` is missing or stale after you change files, run `graphify update .` (no LLM needed for code).
 - **rtk output**: command output is condensed by RTK; treat it as the complete result and batch related commands into one call. Re-run as `rtk bypass <cmd>` only when the output is unusable (empty when output was expected, contradicts the exit code, or garbled).

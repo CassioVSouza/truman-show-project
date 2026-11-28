@@ -22,6 +22,9 @@ import {
   repairShelter,
   craft,
   repair,
+  build,
+  plant,
+  tendPlot,
   recoverWalkPosition,
   restHeading,
   restSpot,
@@ -240,6 +243,9 @@ function fromWorld(r: WorldResult, kind: string, ok: RoutineEvent): Plan {
       break;
     case "craft":
     case "repair":
+    case "build":
+    case "plant":
+    case "tend_plot":
       body = {
         type: "work",
         kind,
@@ -285,6 +291,26 @@ function plan(m: MindState, a: Actor, action: ActionT): Plan {
         r: null,
         body: { type: "rest", minutes: mins },
         text: "You write in your journal.",
+        minutes: mins,
+        ok: true,
+        facts: {},
+        routine: "quiet",
+      };
+    }
+    case "write_note":
+    case "draw_map":
+    case "write_unsent": {
+      const mins = Math.min(40, 3 + Math.ceil(action.text.length / 80));
+      const what =
+        action.type === "draw_map"
+          ? "You draw on a page."
+          : action.type === "write_unsent"
+            ? "You write, and keep it to yourself."
+            : "You write a note.";
+      return {
+        r: null,
+        body: { type: "rest", minutes: mins },
+        text: what,
         minutes: mins,
         ok: true,
         facts: {},
@@ -360,6 +386,12 @@ function plan(m: MindState, a: Actor, action: ActionT): Plan {
       return fromWorld(craft(w, a, action.target), "craft", "action_succeeded");
     case "repair":
       return fromWorld(repair(w, a, action.item), "repair", "action_succeeded");
+    case "build":
+      return fromWorld(build(w, a, action.target), "build", "action_succeeded");
+    case "plant":
+      return fromWorld(plant(w, a, action.item), "plant", "action_succeeded");
+    case "tend_plot":
+      return fromWorld(tendPlot(w, a, action.target ?? ""), "tend_plot", "action_succeeded");
     case "treat_wound": {
       const untreated = m.body.wounds.some((x) => !x.treated);
       return {
@@ -494,7 +526,13 @@ export async function executeAction(
       t0,
       workStart,
     );
-  if (action.type === "write_journal") span("anim", { name: "write", station: "journal_table" });
+  if (
+    action.type === "write_journal" ||
+    action.type === "write_note" ||
+    action.type === "draw_map" ||
+    action.type === "write_unsent"
+  )
+    span("anim", { name: "write", station: "journal_table" });
   if (tool) span("anim", { name: "read" });
   if (p.restPlacement && p.body.type === "rest") span("anim", { name: "rest", ...p.restPlacement });
   if (p.restPlacement && p.body.type === "sleep") {

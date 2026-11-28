@@ -5,6 +5,7 @@ import { fireState } from "./fire";
 import { dist, insideCabin, nearestOnPolyline } from "./map";
 import { environmentAt, mapOf } from "./world";
 import { placeAt, placesOf } from "./extras";
+import { plotStage, plotsOf, structuresOf } from "./buildingState";
 import type { NodeKind } from "./types";
 import {
   CAVE_COVER_LINE,
@@ -146,6 +147,16 @@ export function perceive(
           at: pl,
           edgeDist: Math.max(0, dist(pose, pl) - pl.radius),
         });
+    }
+    for (const st of structuresOf(w)) {
+      const look = cfg.building.structures[st.kind]?.look;
+      if (!look) continue;
+      const label = st.integrity <= 0 ? look.ruin : st.integrity < 0.4 ? look.worn : look.sound;
+      raw.push({ label, many: look.many, at: st });
+    }
+    for (const pt of plotsOf(w)) {
+      const look = cfg.building.crops[pt.crop]?.look;
+      if (look) raw.push({ label: look[plotStage(pt)], many: look.many, at: pt });
     }
     raw.push({ label: SPRING_WORDS, many: SPRING_WORDS, at: map.spring });
     raw.push({

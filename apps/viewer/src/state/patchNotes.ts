@@ -23,40 +23,56 @@ export interface PatchNoteEntry {
 /** Newest first. Add new entries at the top. */
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
-    id: "2026-11-28-a",
+    id: "2026-11-28-b",
     date: "2026-11-28",
     title: {
-      en: "A bigger world and a richer inner life",
-      "pt-BR": "Um mundo maior e uma vida interior mais rica",
+      en: "More to explore, build and think about",
+      "pt-BR": "Mais para explorar, construir e pensar",
     },
     items: [
       {
-        en: "There are new places to explore beyond the cabin.",
-        "pt-BR": "Há novos lugares para explorar além da cabana.",
-      },
-      {
-        en: "The Resident can now make and mend tools, and tools can wear out.",
+        en: "There are new places to explore beyond the cabin, and new materials to find and use.",
         "pt-BR":
-          "O Residente agora pode fazer e consertar ferramentas, e as ferramentas podem se desgastar.",
+          "Há novos lugares para explorar além da cabana, e novos materiais para encontrar e usar.",
       },
       {
-        en: "Memories can fade over time, and they can come back when something reminds the Resident of them.",
+        en: "The Resident can now make and mend tools and other things. Tools and clothing can wear out, and can be repaired.",
         "pt-BR":
-          "As memórias podem se apagar com o tempo e voltar quando algo faz o Residente se lembrar delas.",
+          "O Residente agora pode fazer e consertar ferramentas e outras coisas. Ferramentas e roupas podem se desgastar e podem ser consertadas.",
       },
       {
-        en: "Dreams now mix old and new memories.",
-        "pt-BR": "Os sonhos agora misturam memórias antigas e novas.",
-      },
-      {
-        en: "A new Highlights panel in the 3D view lists the latest notable moments. Click one to see the full entry.",
+        en: "Memories can fade over time and come back when something reminds the Resident of them. Dreams now mix old and new memories.",
         "pt-BR":
-          "Um novo painel de Destaques na vista 3D mostra os últimos momentos marcantes. Clique em um para ver a entrada completa.",
+          "As memórias podem se apagar com o tempo e voltar quando algo faz o Residente se lembrar delas. Os sonhos agora misturam memórias antigas e novas.",
       },
       {
-        en: "A What's new page, which you are reading now, so you can see what changed after each update.",
+        en: "An urgent stability fix: the Resident's thinking had stalled for a while, and it now keeps going reliably.",
         "pt-BR":
-          "Uma página de Novidades, que você está lendo agora, para ver o que mudou a cada atualização.",
+          "Uma correção urgente de estabilidade: o pensamento do Residente havia parado por um tempo e agora segue de forma confiável.",
+      },
+      {
+        en: "The Resident may now be able to build and to garden, and what it builds or grows can last.",
+        "pt-BR":
+          "O Residente agora talvez possa construir e cuidar de um jardim, e o que constrói ou cultiva pode durar.",
+      },
+      {
+        en: "The Resident can now keep its own notes and drawn maps, and can write things it never sends.",
+        "pt-BR":
+          "O Residente agora pode guardar suas próprias notas e mapas desenhados, e escrever coisas que nunca envia.",
+      },
+      {
+        en: "A new Mind tab in the Life menu shows a map of what the Resident is currently thinking: beliefs, lessons, questions, ideas and goals, and how they connect. Newer and better connected ones stand out, faded ones are dim. Click one to see the full entry.",
+        "pt-BR":
+          "Uma nova aba Mente no menu Vida mostra um mapa do que o Residente está pensando agora: crenças, lições, perguntas, ideias e metas, e como se conectam. As mais novas e conectadas se destacam, as esquecidas ficam apagadas. Clique em uma para ver a entrada completa.",
+      },
+      {
+        en: "A Highlights panel in the 3D view lists the latest notable moments. Click one to see the full entry.",
+        "pt-BR":
+          "Um painel de Destaques na vista 3D mostra os últimos momentos marcantes. Clique em um para ver a entrada completa.",
+      },
+      {
+        en: "This What's new page, so you can see what changed after each update.",
+        "pt-BR": "Esta página de Novidades, para ver o que mudou a cada atualização.",
       },
     ],
   },

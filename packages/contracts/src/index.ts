@@ -65,6 +65,32 @@ export const Action = z.discriminatedUnion("type", [
   // decision 53: free-text target; the engine matches it to a recipe, no hints are given
   z.object({ type: z.literal("craft"), target: z.string().max(80), ...base }),
   z.object({ type: z.literal("repair"), item: z.string().max(80), ...base }),
+  // decision 60 (slice B): free text, discovered by trying; harvest is `gather` aimed at the garden
+  z.object({ type: z.literal("build"), target: z.string().max(80), ...base }),
+  z.object({ type: z.literal("plant"), item: z.string().max(80), ...base }),
+  z.object({ type: z.literal("tend_plot"), target: z.string().max(80).optional(), ...base }),
+  // decisions 52/60 (mind slice B): the Resident's own notes, hand-drawn maps and unsent writing. Free text only;
+  // `revises` is the id of an earlier note it is rewriting (a new row, the old one stays).
+  z.object({
+    type: z.literal("write_note"),
+    text: z.string().min(1).max(2000),
+    title: z.string().max(80).optional(),
+    revises: z.number().int().optional(),
+    ...base,
+  }),
+  z.object({
+    type: z.literal("draw_map"),
+    text: z.string().min(1).max(2000),
+    title: z.string().max(80).optional(),
+    revises: z.number().int().optional(),
+    ...base,
+  }),
+  z.object({
+    type: z.literal("write_unsent"),
+    text: z.string().min(1).max(2000),
+    to: z.string().max(80).optional(),
+    ...base,
+  }),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -239,6 +265,9 @@ export const LogKind = z.enum([
   "outcome_review",
   "lesson",
   "journal",
+  "note",
+  "map",
+  "draft",
   "dream",
   "memory_write",
   "memory_recall",
@@ -265,6 +294,8 @@ export const LogKind = z.enum([
   "craft", // decision 53: something was made
   "repair", // something was mended
   "break", // a tool wore out and came apart
+  "build", // decision 60: a structure was raised
+  "garden", // something was planted, tended or harvested
 ]);
 export const LogEntry = z.object({
   id: z.number().int(),

@@ -17,6 +17,10 @@ export interface Attrs {
   checked?: boolean;
   role?: string;
   "aria-label"?: string;
+  "aria-expanded"?: string;
+  src?: string;
+  alt?: string;
+  loading?: string;
   style?: string;
   dataset?: Record<string, string>;
   onClick?: (e: MouseEvent) => void;
@@ -37,6 +41,12 @@ export function el<K extends keyof HTMLElementTagNameMap>(
     if (attrs.title) node.title = attrs.title;
     if (attrs.role) node.setAttribute("role", attrs.role);
     if (attrs["aria-label"]) node.setAttribute("aria-label", attrs["aria-label"]);
+    if (attrs["aria-expanded"] !== undefined) {
+      node.setAttribute("aria-expanded", attrs["aria-expanded"]);
+    }
+    if (attrs.src !== undefined) node.setAttribute("src", attrs.src);
+    if (attrs.alt !== undefined) node.setAttribute("alt", attrs.alt);
+    if (attrs.loading !== undefined) node.setAttribute("loading", attrs.loading);
     if (attrs.style) node.setAttribute("style", attrs.style);
     if (attrs.type) node.setAttribute("type", attrs.type);
     if (attrs.placeholder) node.setAttribute("placeholder", attrs.placeholder);

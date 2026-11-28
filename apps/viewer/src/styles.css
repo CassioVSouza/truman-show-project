@@ -1722,3 +1722,91 @@ button {
   border-radius: 8px;
   margin: 0.4rem 0;
 }
+
+/* Mind map (decision 62) */
+.mind-scroll {
+  overflow: auto;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.mind-svg {
+  display: block;
+}
+.mind-lane-label {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.mind-edge {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.mind-edge-origin {
+  stroke-dasharray: 6 3;
+}
+.mind-edge-shared_words {
+  stroke-dasharray: 2 4;
+}
+.mind-node {
+  cursor: pointer;
+  outline: none;
+}
+.mind-node circle {
+  fill: var(--life-accent);
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+.mind-node-question circle {
+  fill: var(--lab-accent);
+}
+.mind-node-belief circle {
+  fill: var(--ok);
+}
+.mind-node-goal circle {
+  fill: var(--warn);
+}
+.mind-node-thought circle {
+  fill: var(--muted);
+}
+.mind-node.is-dimmed circle {
+  fill: none;
+  stroke-dasharray: 3 3;
+  stroke: var(--muted);
+}
+.mind-node:hover circle,
+.mind-node:focus-visible circle {
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+.mind-node text {
+  fill: var(--text);
+  font-size: 11px;
+}
+.mind-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin: 0.4rem 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.mind-legend-item::before {
+  content: "";
+  display: inline-block;
+  width: 1.6rem;
+  margin-right: 0.35rem;
+  vertical-align: middle;
+  border-top: 2px solid var(--muted);
+}
+.mind-legend-item.mind-edge-origin::before {
+  border-top-style: dashed;
+}
+.mind-legend-item.mind-edge-shared_words::before {
+  border-top-style: dotted;
+}
+.mind-legend-item.is-dimmed::before {
+  border-top-style: dotted;
+  opacity: 0.5;
+}

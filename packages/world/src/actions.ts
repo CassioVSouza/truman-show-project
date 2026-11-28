@@ -25,6 +25,7 @@ import {
 } from "./map";
 import { clearWalkSegment, planWalk, planWalkNear, type WalkPlan } from "./path";
 import { nodeItem } from "./resources";
+import { harvestPlot, repairStructure } from "./buildingActions";
 import { rngFrom, strHash } from "./rng";
 import { hitsWalkObstacle, walkObstacles } from "./walkGeometry";
 import { mapOf, shelterAt, walkMapOf } from "./world";
@@ -48,9 +49,9 @@ export interface ActionResult {
   walk?: WalkPlan;
 }
 
-const sk = (a: Actor, name: string): number =>
+export const sk = (a: Actor, name: string): number =>
   Math.min(100, Math.max(0, a.skills[name] ?? 0)) / 100;
-const fail = (
+export const fail = (
   w: WorldState,
   a: Actor,
   text: string,
@@ -78,7 +79,12 @@ const setFire = (w: WorldState, f: Fire): WorldState => ({
 });
 
 /** Wear a carried tool after a successful use; a tool that wears out is gone and the text says so. */
-function wearOut(r: ActionResult, item: string, cfg: WorldConfig, amount?: number): ActionResult {
+export function wearOut(
+  r: ActionResult,
+  item: string,
+  cfg: WorldConfig,
+  amount?: number,
+): ActionResult {
   const rule = ITEM_DEFS[item]?.wear;
   if (!rule || invCount(r.actor.inventory, item) < 1) return r;
   const worn = wearTool(r.actor.inventory, item, amount);
@@ -140,6 +146,10 @@ export function gather(
   cfg: WorldConfig = WORLD_CONFIG,
 ): ActionResult {
   const rc = cfg.resources;
+  if (mode === "gather") {
+    const harvested = harvestPlot(w, a, target, minutes, cfg);
+    if (harvested) return harvested;
+  }
   let kinds = kindsFor(target);
   if (mode === "chop") kinds = ["tree"];
   if (mode === "fish") kinds = ["fish_shoal"];
@@ -882,6 +892,10 @@ export function repair(
 ): ActionResult {
   const t = item.toLowerCase();
   const s = findItem(a.inventory, t);
+  if (!s) {
+    const mended = repairStructure(w, a, t, cfg);
+    if (mended) return mended;
+  }
   if (!s && SHELTER_WORDS.some((x) => t.includes(x))) return repairShelter(w, a, cfg);
   if (!s) return fail(w, a, "You have nothing like that to mend.");
   const rule = ITEM_DEFS[s.item]?.wear;
