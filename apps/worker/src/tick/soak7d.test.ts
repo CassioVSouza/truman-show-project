@@ -12,7 +12,7 @@ import {
   type LeakRules,
 } from "../prompts/leak-scan";
 import { FAKE_SECRETS, hiddenKeyNames } from "../prompts/fixtures/hidden";
-import { MEMORY_CAP } from "../memory";
+import { FADED_KEEP, MEMORY_CAP } from "../memory";
 import { HISTORY_CAP, LESSON_CAP, QUESTION_CAP } from "./state";
 import { makeAgent, simulate } from "./testkit";
 
@@ -81,7 +81,9 @@ describe("7-day simulated pipeline (doc 06 section C)", () => {
     expect(mind.lessons.length).toBeLessThanOrEqual(LESSON_CAP);
     expect(mind.questions.length).toBeLessThanOrEqual(QUESTION_CAP);
     expect(mind.memories.length).toBeGreaterThan(0);
-    expect(mind.memories.length).toBeLessThanOrEqual(MEMORY_CAP);
+    // soft fade (decision 52): the active set is capped; faded ones stay in the blob up to FADED_KEEP
+    expect(mind.memories.filter((m) => m.faded_at == null).length).toBeLessThanOrEqual(MEMORY_CAP);
+    expect(mind.memories.length).toBeLessThanOrEqual(MEMORY_CAP + FADED_KEEP);
     // Memories were actually recalled across ticks
     expect(mind.memories.some((m) => m.recall_count > 0)).toBe(true);
     // Memory rows were also emitted to tick_commit

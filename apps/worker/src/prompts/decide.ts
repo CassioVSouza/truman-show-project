@@ -22,7 +22,9 @@ export type ActionName =
   | "wear"
   | "treat_wound"
   | "use_item"
-  | "repair_shelter";
+  | "repair_shelter"
+  | "craft"
+  | "repair";
 
 const MENU: Record<ActionName, string> = {
   think: 'think: just think. {"type":"think"}',
@@ -47,6 +49,8 @@ const MENU: Record<ActionName, string> = {
   use_item:
     'use_item: use something you carry. {"type":"use_item","item":"<what>","target":"<optional>"}',
   repair_shelter: 'repair_shelter: mend the cabin. {"type":"repair_shelter"}',
+  craft: 'craft: make something from what you carry. {"type":"craft","target":"<what>"}',
+  repair: 'repair: mend something you carry. {"type":"repair","item":"<what>"}',
 };
 
 export const ALL_ACTIONS = Object.keys(MENU) as ActionName[];

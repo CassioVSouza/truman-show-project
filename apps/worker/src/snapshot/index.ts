@@ -7,7 +7,15 @@ import {
   type InventoryItem,
 } from "@truman/contracts";
 import { vitals } from "@truman/body";
-import { dayIndex, fireState, fireTimeline, seasonAt, timeOfDay, weatherAt } from "@truman/world";
+import {
+  placesOf,
+  dayIndex,
+  fireState,
+  fireTimeline,
+  seasonAt,
+  timeOfDay,
+  weatherAt,
+} from "@truman/world";
 import { publicFireId } from "../tick/fire-events";
 import { physiologyNow } from "../tick/senses";
 import { worldTimeAt, type MindState } from "../tick/state";
@@ -199,6 +207,13 @@ export function createSnapshotPublisher(
       world: {
         ...display.world,
         seed: world.seed,
+        places: placesOf(world).map((p) => ({
+          id: p.id,
+          type: p.type,
+          x: p.x,
+          z: p.z,
+          radius: p.radius,
+        })),
         entities: [
           ...display.world.entities,
           ...world.nodes.map((node) => ({

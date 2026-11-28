@@ -3,8 +3,11 @@ import {
   affectResonance,
   keywordScore,
   makeMemory,
+  FADE_THRESHOLD,
+  pickDreamMaterial,
   pruneMemories,
   recallMemories,
+  strengthOf,
   recencyScore,
   tokenize,
   type AffectSnapshot,
@@ -137,7 +140,7 @@ describe("Memory v1", () => {
     expect(untouched.last_recalled_t).toBeNull();
   });
 
-  test("pruneMemories drops lowest-retention memories when exceeding cap", () => {
+  test("pruneMemories fades the lowest-retention memories above the cap and never drops them", () => {
     const list: MemoryItem[] = [];
     for (let i = 1; i <= 10; i++) {
       list.push(
@@ -152,11 +155,77 @@ describe("Memory v1", () => {
       );
     }
     const kept = pruneMemories(list, 10 * 60, 5);
-    expect(kept).toHaveLength(5);
-    // High-importance memories 1, 2, 3 must survive pruning
-    const ids = new Set(kept.map((m) => m.id));
-    expect(ids.has(1)).toBe(true);
-    expect(ids.has(2)).toBe(true);
-    expect(ids.has(3)).toBe(true);
+    expect(kept).toHaveLength(10);
+    const active = new Set(kept.filter((m) => m.faded_at == null).map((m) => m.id));
+    expect(active.size).toBe(5);
+    for (const id of [1, 2, 3]) expect(active.has(id)).toBe(true);
+  });
+
+  const oldFaint = (over: Partial<MemoryItem> = {}) =>
+    mem({
+      id: 1,
+      text: "I once crossed a frozen pond near the birches.",
+      importance: 0.2,
+      ...over,
+    });
+
+  test("a memory below the strength threshold fades; text and id stay", () => {
+    const later = 60 * 24 * 40; // 40 world days
+    expect(strengthOf(oldFaint(), later)).toBeLessThan(FADE_THRESHOLD);
+    const [m] = pruneMemories([oldFaint()], later);
+    expect(m!.faded_at).toBe(later);
+    expect(m!.text).toContain("frozen pond");
+  });
+
+  test("a revisit bumps strength and keeps it from fading", () => {
+    const t = 60 * 24 * 6;
+    const fresh = oldFaint({ last_recalled_t: t - 60, recall_count: 2 });
+    expect(strengthOf(fresh, t)).toBeGreaterThan(strengthOf(oldFaint(), t));
+    expect(pruneMemories([fresh], t)[0]!.faded_at ?? null).toBeNull();
+  });
+
+  test("faded memories drop out of recall unless a strong cue returns them (then revived)", () => {
+    const t = 60 * 24 * 40;
+    const faded = pruneMemories([oldFaint()], t);
+    const vague = recallMemories(faded, { queryText: "water", affect: CALM, nowT: t, limit: 3 });
+    expect(vague.recalled).toHaveLength(0);
+    expect(vague.updated[0]!.faded_at).not.toBeNull();
+    const cue = recallMemories(faded, {
+      queryText: "frozen pond birches",
+      affect: CALM,
+      nowT: t,
+      limit: 3,
+    });
+    expect(cue.recalled.map((m) => m.id)).toEqual([1]);
+    expect(cue.updated[0]!.faded_at).toBeNull();
+    expect(cue.updated[0]!.recall_count).toBe(1);
+    expect(strengthOf(cue.updated[0]!, t)).toBeGreaterThan(FADE_THRESHOLD);
+  });
+
+  test("old saved memories without the new fields behave as active and survive a replay", () => {
+    const legacy = JSON.parse(
+      JSON.stringify(mem({ id: 7, text: "I found a spring uphill.", importance: 0.6 })),
+    ) as MemoryItem;
+    expect("faded_at" in legacy).toBe(false);
+    expect("strength" in legacy).toBe(false);
+    const r = recallMemories([legacy], { queryText: "spring", affect: CALM, nowT: 100, limit: 2 });
+    expect(r.recalled.map((m) => m.id)).toEqual([7]);
+    const pruned = pruneMemories([legacy], 100);
+    expect(pruned[0]!.faded_at ?? null).toBeNull();
+    expect(pruned[0]!.id).toBe(7);
+  });
+
+  test("dream material mixes recent with older or faded memories and never uses dreams", () => {
+    const list: MemoryItem[] = [];
+    for (let i = 1; i <= 8; i++)
+      list.push(mem({ id: i, text: `event ${i}`, created_t: i * 100, importance: 0.3 }));
+    list.push(mem({ id: 9, kind: "dream", text: "In a dream: x", created_t: 5000 }));
+    list[0] = { ...list[0]!, faded_at: 150 };
+    const m = pickDreamMaterial(list, 6000);
+    expect(m.recent.map((x) => x.id)).toEqual([8, 7, 6]);
+    expect(m.old.length).toBeGreaterThanOrEqual(1);
+    expect(m.old.length).toBeLessThanOrEqual(2);
+    expect(m.old[0]!.id).toBe(1); // the faded one comes first
+    expect([...m.recent, ...m.old].some((x) => x.kind === "dream")).toBe(false);
   });
 });

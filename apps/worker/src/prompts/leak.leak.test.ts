@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, test } from "vitest";
+import { ALL_ACTIONS, menuLines } from "./index";
 import { buildPrompt, UNTRUSTED_CLOSE, UNTRUSTED_OPEN, type ResidentPromptInput } from "./build";
 import { PERSONA } from "./persona";
 import {
@@ -410,5 +411,20 @@ describe("no name, no gender (docs 08, 11) — scoped to templated sections", ()
   });
   test("persona itself says nothing about a name or gender", () => {
     expect(scanPrompt(PERSONA, rules)).toEqual([]);
+  });
+});
+
+describe("craft and repair menu text (decision 53)", () => {
+  test("the full menu is clean, carries no recipe hints, numbers or encouragement", () => {
+    const lines = menuLines(ALL_ACTIONS).filter((l) => /^- (craft|repair):/.test(l));
+    expect(lines).toHaveLength(2);
+    const text = full(buildPrompt(cleanInput({ availableActions: menuLines(ALL_ACTIONS) })));
+    expect(scanPrompt(text, rules)).toEqual([]);
+    for (const l of lines) {
+      expect(l).not.toMatch(/\d/);
+      expect(l).not.toMatch(
+        /recipe|condition|durab|wear|skill|level|cordage|axe|tinder|try |should|best/i,
+      );
+    }
   });
 });
