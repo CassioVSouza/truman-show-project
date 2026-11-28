@@ -139,7 +139,8 @@ export function idleFor(
       reflex.push(...r.events);
       wake.push(...r.wake);
     }
-    const to = Math.max(body.t, from + 1e-3);
+    // Keep the minimum step within the remaining catch-up so it cannot leave the world ahead of the tick.
+    const to = Math.max(body.t, from + Math.min(left, 1e-3));
     const world = advance(mind.world, to);
     mind = { ...mind, body, world, inventory: advanceInventory(mind.inventory, world, from, to) };
     left -= to - from;
