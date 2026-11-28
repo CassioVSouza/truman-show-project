@@ -163,7 +163,10 @@ describe("obstacle-aware walking", () => {
       const closest = nearestOnSegment(fire, plan.points[i - 1]!, plan.points[i]!);
       expect(dist(fire, closest)).toBeGreaterThan(cfg.fire.campRadius + cfg.walk.radius);
     }
-    expect(walkMapOf(advance(cooled, 500))).toBe(generateMap(w.seed));
+    // With no outdoor fires the walk map is the cached expansion-layered map (base map plus layer obstacles).
+    const quiet = walkMapOf(advance(cooled, 500));
+    expect(quiet.campfires).toBeUndefined();
+    expect(quiet.waypoints).toBe(generateMap(w.seed).waypoints);
   });
 
   test("reaches the raised spring basin on foot and refills from the same spot", () => {

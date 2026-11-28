@@ -5,6 +5,7 @@ import type { Station } from "@truman/contracts";
 import {
   createWorld,
   mapOf,
+  migrateWorld,
   recoverWalkPosition,
   starterInventory,
   type Inventory,
@@ -124,6 +125,7 @@ export function readMind(kv: Record<string, unknown>): MindState | null {
   if (m.v !== 1 || !m.world || !m.body || !m.organism) return null;
   return {
     ...(raw as MindState),
+    world: migrateWorld(m.world), // decision 53: idempotent expansion layer; `v` unchanged
     memories: Array.isArray(m.memories) ? m.memories : [],
     next_memory_id:
       typeof m.next_memory_id === "number" && m.next_memory_id >= 1 ? m.next_memory_id : 1,

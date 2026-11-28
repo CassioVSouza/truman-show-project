@@ -9,6 +9,10 @@ export {
   TARGET_WORDS,
 } from "./config";
 export type { WorldConfig, NodeDef, ItemDef } from "./config";
+export { EXPANSION, RECIPES, CANOPY_KINDS } from "./expansion";
+export type { Recipe, PlaceDef } from "./expansion";
+export { generateExtras, placesOf, placeAt, extraNodesOf, migrateWorld } from "./extras";
+export type { Extras } from "./extras";
 export { hash32, rand01, rngFrom, strHash } from "./rng";
 export {
   abundanceRamp,
@@ -45,6 +49,7 @@ export {
   itemDef,
   starterInventory,
   wornInsulation,
+  wearTool,
 } from "./items";
 export type { FoodEffects } from "./items";
 export { fireState } from "./fire";
@@ -74,6 +79,9 @@ export {
   cook,
   wear,
   repairShelter,
+  craft,
+  repair,
+  matchRecipe,
   restSpot,
   restHeading,
 } from "./actions";

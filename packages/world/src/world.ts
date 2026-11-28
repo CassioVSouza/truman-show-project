@@ -8,6 +8,8 @@ import {
   ITEM_DEFS,
   type WorldConfig,
 } from "./config";
+import { CANOPY_KINDS } from "./expansion";
+import { extraNodesOf, migrateWorld, placeAt, placesOf } from "./extras";
 import { burn, burnRate, fireHeat, fireState } from "./fire";
 import { nextHourT } from "./items";
 import { dist, generateMap, insideCabin, nearestOnPolyline, type WorldMap } from "./map";
@@ -33,26 +35,50 @@ export function createWorld(
     outAt: null,
     hearth: true,
   };
-  return {
-    v: 1,
-    seed,
-    t: 0,
-    genesisClock: opts.genesisClock ?? cfg.genesisClockMinute,
-    cabinIntegrity: 1,
-    nodes,
-    fires: [hearth],
-    nextFireId: 1,
-  };
+  return migrateWorld(
+    {
+      v: 1,
+      seed,
+      t: 0,
+      genesisClock: opts.genesisClock ?? cfg.genesisClockMinute,
+      cabinIntegrity: 1,
+      nodes,
+      fires: [hearth],
+      nextFireId: 1,
+    },
+    cfg,
+  );
 }
+
+export { migrateWorld };
 
 export const mapOf = (w: WorldState, cfg: WorldConfig = WORLD_CONFIG): WorldMap =>
   generateMap(w.seed, cfg);
 
 const walkMaps = new WeakMap<WorldMap, { positions: string; map: WorldMap }>();
+const layered = new WeakMap<WorldMap, Map<number, WorldMap>>();
+
+/** Base map plus the expansion layer's static obstacles and ponds (cached per layer). */
+function layeredMapOf(w: WorldState, cfg: WorldConfig): WorldMap {
+  const base = mapOf(w, cfg);
+  if (!w.ext) return base;
+  let perLayer = layered.get(base);
+  if (!perLayer) layered.set(base, (perLayer = new Map()));
+  let hit = perLayer.get(w.ext.layer);
+  if (!hit) {
+    hit = {
+      ...base,
+      nodes: [...base.nodes, ...extraNodesOf(w, cfg)],
+      ponds: placesOf(w, cfg).filter((p) => p.type === "pond"),
+    };
+    perLayer.set(w.ext.layer, hit);
+  }
+  return hit;
+}
 
 /** Static obstacles plus the outdoor fire rings currently on the ground. */
 export function walkMapOf(w: WorldState, cfg: WorldConfig = WORLD_CONFIG): WorldMap {
-  const map = mapOf(w, cfg);
+  const map = layeredMapOf(w, cfg);
   const campfires = w.fires.filter((fire) => !fire.hearth);
   if (campfires.length === 0) return map;
   const positions = campfires.map((fire) => `${fire.x},${fire.z}`).join(";");
@@ -136,8 +162,10 @@ export function shelterAt(
   const map = mapOf(w, cfg);
   const s = cfg.shelter;
   if (insideCabin(map, p)) return { kind: "cabin", quality: s.cabinQuality * w.cabinIntegrity };
+  const place = placeAt(w, p, cfg);
+  if (place?.type === "cave") return { kind: "canopy", quality: cfg.expansion.caveQuality };
   for (const n of w.nodes) {
-    if ((n.kind === "tree" || n.kind === "fruit_tree") && dist(n, p) <= s.canopyRadius)
+    if (CANOPY_KINDS.includes(n.kind) && dist(n, p) <= s.canopyRadius)
       return { kind: "canopy", quality: s.canopyQuality };
   }
   return { kind: "open", quality: 0 };
@@ -187,6 +215,9 @@ export function environmentAt(w: WorldState, p: Vec, cfg: WorldConfig = WORLD_CO
     shelter_quality: sh.quality,
     food_near: foodNear,
     water_clean_near: dist(p, map.spring) <= near,
-    water_risky_near: riverD <= near || dist(p, map.pool) - map.pool.radius <= near,
+    water_risky_near:
+      riverD <= near ||
+      dist(p, map.pool) - map.pool.radius <= near ||
+      placesOf(w, cfg).some((pl) => pl.type === "pond" && dist(p, pl) - pl.radius <= near),
   };
 }

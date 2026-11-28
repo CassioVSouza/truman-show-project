@@ -69,6 +69,16 @@ describe("pipeline prompts over three simulated days", async () => {
     }
   });
 
+  test("memory fade state (strength, faded_at, origin_ids, superseded_by) never reaches any prompt", () => {
+    const all = [...resident, ...(agent?.calls ?? []).filter((c) => c.role === "dream")];
+    expect(all.length).toBeGreaterThan(0);
+    for (const c of all)
+      expect(
+        /(?<![a-z_])(strength|faded_at|faded|origin_ids|superseded_by)(?![a-z_])/i.test(text(c)),
+        text(c).slice(0, 80),
+      ).toBe(false);
+  });
+
   test("no digits reach the Resident except plain distances in metres (decision 29) and memory citations", () => {
     const bad = new Set<string>();
     for (const c of resident) {

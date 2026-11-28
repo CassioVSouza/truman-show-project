@@ -124,6 +124,11 @@ export function describeStack(s: Stack): string {
   }
   if ((s.props as { worn?: boolean } | undefined)?.worn) base += ", worn";
   const cond = s.condition ?? 1;
+  if (def.wear) {
+    const wc = WORLD_CONFIG.expansion.wear;
+    if (cond < wc.nearlyBelow) base += " (close to breaking)";
+    else if (cond < wc.wornBelow) base += " (well used)";
+  }
   if ((def.spoilPerHour ?? 0) > 0) {
     if (cond < 0.25) base += " (rotten)";
     else if (cond < 0.6) base += " (going bad)";
@@ -211,5 +216,32 @@ export function foodEffects(
     illness_chance: ill,
     nutrient: d.nutrient ?? null,
     medicinal: !!d.medicinal,
+  };
+}
+
+/**
+ * Use up some of a tool's condition. At zero the tool breaks: one unit is removed and `broke` is true.
+ * Items without a wear rule, or not carried, pass through unchanged.
+ */
+export function wearTool(
+  inv: Inventory,
+  item: string,
+  amount?: number,
+): { inventory: Inventory; broke: boolean } {
+  const rule = ITEM_DEFS[item]?.wear;
+  const idx = inv.findIndex((s) => s.item === item && s.qty > 0);
+  if (!rule || idx < 0) return { inventory: inv, broke: false };
+  const s = inv[idx] as Stack;
+  const cond = (s.condition ?? 1) - (amount ?? rule.perUse);
+  if (cond <= 1e-9) {
+    const next = inv.map((x) => ({ ...x }));
+    const t = next[idx] as Stack;
+    t.qty -= 1;
+    t.condition = 1; // any further units of the stack are unworn
+    return { inventory: next.filter((x) => x.qty > 0), broke: true };
+  }
+  return {
+    inventory: inv.map((x, i) => (i === idx ? { ...x, condition: cond } : x)),
+    broke: false,
   };
 }

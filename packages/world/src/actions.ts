@@ -3,8 +3,18 @@
 // (facts never reach the Resident). Deterministic: draws are seeded from (seed, t, context).
 import type { Station } from "@truman/contracts";
 import { NODE_DEFS, TARGET_WORDS, WORLD_CONFIG, ITEM_DEFS, type WorldConfig } from "./config";
+import { RECIPES, type Recipe } from "./expansion";
 import { nearestFire, useFuel } from "./fire";
-import { describeStack, findItem, foodEffects, invAdd, invCount, invRemove } from "./items";
+import {
+  describeStack,
+  findItem,
+  foodEffects,
+  invAdd,
+  invCount,
+  invRemove,
+  wearTool,
+} from "./items";
+import { placesOf } from "./extras";
 import {
   dist,
   insideCabin,
@@ -67,6 +77,23 @@ const setFire = (w: WorldState, f: Fire): WorldState => ({
   fires: w.fires.map((x) => (x.id === f.id ? f : x)),
 });
 
+/** Wear a carried tool after a successful use; a tool that wears out is gone and the text says so. */
+function wearOut(r: ActionResult, item: string, cfg: WorldConfig, amount?: number): ActionResult {
+  const rule = ITEM_DEFS[item]?.wear;
+  if (!rule || invCount(r.actor.inventory, item) < 1) return r;
+  const worn = wearTool(r.actor.inventory, item, amount);
+  if (!worn.broke && worn.inventory === r.actor.inventory) return r;
+  const actor = { ...r.actor, inventory: worn.inventory };
+  if (!worn.broke) return { ...r, actor };
+  const noun = ITEM_DEFS[item]?.noun ?? item.replace(/_/g, " ");
+  return {
+    ...r,
+    actor,
+    text: `${r.text} The ${noun} ${cfg.expansion.breakText}.`,
+    facts: { ...r.facts, broke: item },
+  };
+}
+
 // ---------------- move ----------------
 export function moveTo(
   w: WorldState,
@@ -94,7 +121,13 @@ export function moveTo(
 // ---------------- gather / chop / fish ----------------
 function kindsFor(target: string): NodeKind[] {
   const t = target.toLowerCase();
-  for (const e of TARGET_WORDS) if (e.words.some((x) => t.includes(x))) return e.kinds;
+  for (const e of TARGET_WORDS)
+    if (
+      e.words.some((x) =>
+        e.boundary ? new RegExp(String.raw`\b${x}(?:e?s)?\b`).test(t) : t.includes(x),
+      )
+    )
+      return e.kinds;
   return [];
 }
 
@@ -136,10 +169,24 @@ export function gather(
 
   const def = NODE_DEFS[node.kind];
   const walkMin = walk.minutes;
+  const tool = def.toolUse;
+  const toolStack = tool ? a.inventory.find((i) => i.item === tool.item && i.qty > 0) : undefined;
+  const toolHeld = !!toolStack;
   const rng = rngFrom(w.seed, w.t, strHash(node.id), invCount(a.inventory, def.item));
   const skill = sk(a, def.skill);
   const here: Actor = { ...a, pos: walk.points[walk.points.length - 1]! };
 
+  if (tool?.required && !toolHeld) {
+    return {
+      ...fail(
+        w,
+        { ...a, pos: walk.points[walk.points.length - 1]! },
+        "You have nothing to work it free with.",
+        walkMin + 1,
+      ),
+      walk,
+    };
+  }
   if (node.lookalike && def.lookalikeItem && mode === "gather" && rng() < rc.maxAvoid * skill) {
     return {
       ...fail(
@@ -160,6 +207,8 @@ export function gather(
     rate =
       (rc.fishBareChance + rc.fishSkillChance * skill * 100) * (hasTool ? rc.fishToolFactor : 1);
   }
+  if (tool && toolHeld)
+    rate *= 1 + (tool.factor - 1) * Math.max(0, Math.min(1, toolStack?.condition ?? 1));
   const variance = 1 + (rng() - 0.5) * 2 * rc.yieldVariance;
   const expected = rate * mins * variance;
   let units = Math.floor(expected + rng());
@@ -187,7 +236,7 @@ export function gather(
   const world = setNode(w, { ...node, amount: node.amount - units });
   const stack = { item, qty: units };
   const verb = mode === "fish" ? "You catch" : mode === "chop" ? "You cut" : "You gather";
-  return {
+  let result: ActionResult = {
     ok: true,
     minutes: walkMin + used,
     text: `${verb} ${describeStack(stack)}.`,
@@ -196,6 +245,9 @@ export function gather(
     facts: { gathered: units, item, node: node.id, kind: node.kind, work: mode, skill: def.skill },
     walk,
   };
+  const used_tool = mode === "fish" ? def.needsTool : toolHeld ? tool?.item : undefined;
+  if (used_tool) result = wearOut(result, used_tool, cfg);
+  return result;
 }
 export const chop = (
   w: WorldState,
@@ -208,11 +260,12 @@ export const fish = (w: WorldState, a: Actor, minutes?: number, cfg?: WorldConfi
   gather(w, a, "fish", minutes, "fish", cfg);
 
 // ---------------- water ----------------
-type WaterSrc = "spring" | "river" | "pool" | "rain";
+type WaterSrc = "spring" | "river" | "pool" | "pond" | "rain";
 const SRC_ILL = (c: WorldConfig): Record<WaterSrc, number> => ({
   spring: 0,
   river: c.water.riverIllness,
   pool: c.water.poolIllness,
+  pond: c.expansion.pondIllness,
   rain: c.water.rainIllness,
 });
 
@@ -221,10 +274,10 @@ function waterSource(
   a: Actor,
   text: string,
   cfg: WorldConfig,
-): { src: WaterSrc; at: Vec; minDistance: number } | null {
+): { src: WaterSrc; at: Vec; minDistance: number; radius: number } | null {
   const map = mapOf(w, cfg);
   const t = text.toLowerCase();
-  const options: { src: WaterSrc; at: Vec; d: number }[] = [
+  const options: { src: WaterSrc; at: Vec; d: number; radius?: number }[] = [
     { src: "spring", at: map.spring, d: dist(a.pos, map.spring) },
     {
       src: "river",
@@ -232,6 +285,14 @@ function waterSource(
       d: dist(a.pos, nearestOnPolyline(a.pos, map.river)) - map.riverWidth / 2,
     },
     { src: "pool", at: map.pool, d: dist(a.pos, map.pool) - map.pool.radius },
+    ...placesOf(w, cfg)
+      .filter((p) => p.type === "pond")
+      .map((p) => ({
+        src: "pond" as const,
+        at: p as Vec,
+        d: dist(a.pos, p) - p.radius,
+        radius: p.radius,
+      })),
   ];
   const named = options.filter(
     (o) => t.includes(o.src) || (o.src === "pool" && t.includes("mirror")),
@@ -246,8 +307,10 @@ function waterSource(
       ? map.riverWidth / 2 + 0.5
       : best.src === "pool"
         ? map.pool.radius + 0.5
-        : cfg.walk.springRadius + cfg.walk.radius;
-  return { src: best.src, at: best.at, minDistance };
+        : best.src === "pond"
+          ? (best.radius ?? 0) + 0.5
+          : cfg.walk.springRadius + cfg.walk.radius;
+  return { src: best.src, at: best.at, minDistance, radius: best.radius ?? 0 };
 }
 
 function approachWater(
@@ -258,7 +321,13 @@ function approachWater(
 ): WalkPlan {
   const map = walkMapOf(w, cfg);
   const waterRadius =
-    s.src === "pool" ? map.pool.radius : s.src === "river" ? map.riverWidth / 2 : 0;
+    s.src === "pool"
+      ? map.pool.radius
+      : s.src === "river"
+        ? map.riverWidth / 2
+        : s.src === "pond"
+          ? s.radius
+          : 0;
   return planWalkNear(map, a.pos, s.at, waterRadius + cfg.reach, cfg, s.minDistance);
 }
 
@@ -282,7 +351,9 @@ export function drink(
   const wc = cfg.water;
   const relief = 1 - wc.skillRelief * sk(a, "drinking_water_safety");
   const t = source.toLowerCase();
-  const named = ["spring", "river", "pool", "mirror", "stream", "rain"].some((k) => t.includes(k));
+  const named = ["spring", "river", "pool", "mirror", "stream", "rain", "pond"].some((k) =>
+    t.includes(k),
+  );
   const jar = jarOf(a.inventory);
   if (t.includes("rain")) {
     const p = wetNow(w, cfg);
@@ -306,7 +377,11 @@ export function drink(
     const ill =
       q === "clean" || q === "boiled"
         ? 0
-        : (q === "pool" ? wc.poolIllness : wc.riverIllness) * relief;
+        : (q === "pool"
+            ? wc.poolIllness
+            : q === "pond"
+              ? cfg.expansion.pondIllness
+              : wc.riverIllness) * relief;
     return {
       ok: true,
       minutes: wc.drinkMinutes,
@@ -330,7 +405,14 @@ export function drink(
   const walk = approachWater(w, a, s, cfg);
   if (!walk.reached) return fail(w, a, "You cannot find a clear way to reach the water.");
   const ill = SRC_ILL(cfg)[s.src] * relief;
-  const word = s.src === "spring" ? "the spring" : s.src === "river" ? "the river" : "the pool";
+  const word =
+    s.src === "spring"
+      ? "the spring"
+      : s.src === "river"
+        ? "the river"
+        : s.src === "pond"
+          ? "the pond"
+          : "the pool";
   return {
     ok: true,
     minutes: walk.minutes + wc.drinkMinutes,
@@ -427,6 +509,7 @@ function dryGround(map: WorldMap, p: Vec, radius: number): boolean {
   return (
     Math.hypot(p.x, p.z) + radius <= map.radius &&
     dist(p, map.pool) > map.pool.radius + radius &&
+    !(map.ponds ?? []).some((pd) => dist(p, pd) <= pd.radius + radius) &&
     dist(p, nearestOnPolyline(p, map.river)) > map.riverWidth / 2 + radius
   );
 }
@@ -506,17 +589,21 @@ export function makeFire(w: WorldState, a: Actor, cfg: WorldConfig = WORLD_CONFI
   const minutes = fc.makeMinutes * (1.4 - 0.6 * sk(a, "fire_making"));
   let inv = invRemove(a.inventory, "tinder", 1).inventory;
   if (rng() >= p) {
-    return {
-      ok: false,
-      minutes,
-      text:
-        precip > 0
-          ? "The tinder is damp here and will not catch."
-          : "The sparks fly but the tinder will not take.",
-      world: w,
-      actor: { ...a, inventory: inv },
-      facts: { success: false, burn_risk: 0.1 },
-    };
+    return wearOut(
+      {
+        ok: false,
+        minutes,
+        text:
+          precip > 0
+            ? "The tinder is damp here and will not catch."
+            : "The sparks fly but the tinder will not take.",
+        world: w,
+        actor: { ...a, inventory: inv },
+        facts: { success: false, burn_risk: 0.1 },
+      },
+      "flint_steel",
+      cfg,
+    );
   }
   inv = invRemove(inv, "firewood", fc.kindlingLogs).inventory;
   const fuel = fc.kindlingLogs * fc.fuelPerLog;
@@ -545,16 +632,20 @@ export function makeFire(w: WorldState, a: Actor, cfg: WorldConfig = WORLD_CONFI
       ],
     };
   }
-  return {
-    ok: true,
-    minutes,
-    text: inside
-      ? "The tinder catches and a small fire takes hold in the hearth."
-      : "The tinder catches and a small fire takes hold on the clear ground beside you.",
-    world,
-    actor: { ...a, inventory: inv },
-    facts: { success: true, fire: id, burn_risk: 0.1 },
-  };
+  return wearOut(
+    {
+      ok: true,
+      minutes,
+      text: inside
+        ? "The tinder catches and a small fire takes hold in the hearth."
+        : "The tinder catches and a small fire takes hold on the clear ground beside you.",
+      world,
+      actor: { ...a, inventory: inv },
+      facts: { success: true, fire: id, burn_risk: 0.1 },
+    },
+    "flint_steel",
+    cfg,
+  );
 }
 
 export function tendFire(w: WorldState, a: Actor, cfg: WorldConfig = WORLD_CONFIG): ActionResult {
@@ -585,14 +676,18 @@ export function boilWater(w: WorldState, a: Actor, cfg: WorldConfig = WORLD_CONF
   if (!jar || jar.fill <= 0) return fail(w, a, "You have no water to heat.");
   if (jar.quality === "clean" || jar.quality === "boiled")
     return fail(w, a, "The water in the jar already looks clear and clean.", 1);
-  return {
-    ok: true,
-    minutes: fc.boilMinutes,
-    text: "You heat the water until it rolls and bubbles, then let it cool in the jar.",
-    world: setFire(w, useFuel(f, fc.boilFuel, w.t)),
-    actor: { ...a, inventory: withJar(a.inventory, jar.fill, "boiled") },
-    facts: { boiled: true, burn_risk: 0.1 },
-  };
+  return wearOut(
+    {
+      ok: true,
+      minutes: fc.boilMinutes,
+      text: "You heat the water until it rolls and bubbles, then let it cool in the jar.",
+      world: setFire(w, useFuel(f, fc.boilFuel, w.t)),
+      actor: { ...a, inventory: withJar(a.inventory, jar.fill, "boiled") },
+      facts: { boiled: true, burn_risk: 0.1 },
+    },
+    "cooking_pot",
+    cfg,
+  );
 }
 
 export function cook(
@@ -609,14 +704,18 @@ export function cook(
   const to = s ? ITEM_DEFS[s.item]?.cooksTo : undefined;
   if (!s || !to) return fail(w, a, "That is not something you can cook.");
   const inv = invAdd(invRemove(a.inventory, s.item, 1).inventory, to, 1);
-  return {
-    ok: true,
-    minutes: fc.cookMinutes,
-    text: `You cook ${describeStack({ item: to, qty: 1 })}.`,
-    world: setFire(w, useFuel(f, fc.cookFuel, w.t)),
-    actor: { ...a, inventory: inv },
-    facts: { burn_risk: 0.1, item: to },
-  };
+  return wearOut(
+    {
+      ok: true,
+      minutes: fc.cookMinutes,
+      text: `You cook ${describeStack({ item: to, qty: 1 })}.`,
+      world: setFire(w, useFuel(f, fc.cookFuel, w.t)),
+      actor: { ...a, inventory: inv },
+      facts: { burn_risk: 0.1, item: to },
+    },
+    "cooking_pot",
+    cfg,
+  );
 }
 
 // ---------------- wear / shelter / rest ----------------
@@ -709,4 +808,99 @@ export function restHeading(
       return heading;
   }
   return undefined;
+}
+
+// ---------------- craft / repair (decision 53) ----------------
+/** Best recipe whose words appear in the Resident's free text (longest word wins). */
+export function matchRecipe(target: string): Recipe | undefined {
+  const t = target.toLowerCase();
+  let best: Recipe | undefined;
+  let score = 0;
+  for (const r of RECIPES) {
+    for (const word of r.words) {
+      if (t.includes(word) && word.length > score) {
+        best = r;
+        score = word.length;
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Make something from what is carried. The target is free text; no recipe is ever listed to the Resident,
+ * and the failure sentences stay plain and generic.
+ */
+export function craft(
+  w: WorldState,
+  a: Actor,
+  target: string,
+  cfg: WorldConfig = WORLD_CONFIG,
+): ActionResult {
+  const r = matchRecipe(target);
+  if (!r) return fail(w, a, "You turn the idea over, but cannot see how to make that.", 2);
+  const enough = r.needs.map((n) => invCount(a.inventory, n.item) >= n.qty);
+  if (!enough.some(Boolean) && r.needs.length > 0)
+    return fail(w, a, "You do not have what it would take to make that.", 2);
+  if (!enough.every(Boolean))
+    return fail(w, a, "You have some of what it needs, but not enough of it all.", 3);
+  const fire = r.fire ? reachableFire(w, a, cfg.reach + 1, cfg) : undefined;
+  if ((r.tools ?? []).some((t) => invCount(a.inventory, t) < 1) || (r.fire && !fire))
+    return fail(w, a, "You have the makings, but something is still missing to work them.", 3);
+  let inv = a.inventory;
+  for (const n of r.needs) inv = invRemove(inv, n.item, n.qty).inventory;
+  inv = invAdd(inv, r.makes.item, r.makes.qty);
+  const skill = sk(a, "crafting");
+  const minutes = r.minutes * (1.4 - cfg.expansion.craft.skillMinutes * skill);
+  let result: ActionResult = {
+    ok: true,
+    minutes,
+    text: `You make ${describeStack({ item: r.makes.item, qty: r.makes.qty })}.`,
+    world: fire && r.fire ? setFire(w, useFuel(fire, r.fire, w.t)) : w,
+    actor: { ...a, inventory: inv },
+    facts: {
+      work: "craft",
+      effort: cfg.expansion.craft.effort,
+      skill: "crafting",
+      item: r.makes.item,
+      qty: r.makes.qty,
+      ...(fire ? { burn_risk: 0.05 } : {}),
+    },
+  };
+  for (const t of r.tools ?? []) result = wearOut(result, t, cfg);
+  return result;
+}
+
+const SHELTER_WORDS = ["cabin", "wall", "roof", "shelter", "house", "hut"];
+
+/** Mend a worn tool with its repair material, or the cabin when the text names it. */
+export function repair(
+  w: WorldState,
+  a: Actor,
+  item: string,
+  cfg: WorldConfig = WORLD_CONFIG,
+): ActionResult {
+  const t = item.toLowerCase();
+  const s = findItem(a.inventory, t);
+  if (!s && SHELTER_WORDS.some((x) => t.includes(x))) return repairShelter(w, a, cfg);
+  if (!s) return fail(w, a, "You have nothing like that to mend.");
+  const rule = ITEM_DEFS[s.item]?.wear;
+  if (!rule?.repair) return fail(w, a, "There is nothing about that you can mend.");
+  const xr = cfg.expansion.repair;
+  if ((s.condition ?? 1) >= xr.needsBelow)
+    return fail(w, a, "It is sound and needs no mending.", 2);
+  const m = rule.repair;
+  if (invCount(a.inventory, m.item) < m.qty) return fail(w, a, "You have nothing to mend it with.");
+  const gain = m.gain * (xr.baseSkill + xr.skillGain * sk(a, "crafting"));
+  const inv = invRemove(a.inventory, m.item, m.qty).inventory.map((x) =>
+    x.item === s.item ? { ...x, condition: Math.min(1, (x.condition ?? 1) + gain) } : x,
+  );
+  return {
+    ok: true,
+    minutes: xr.minutes,
+    text: `You mend ${describeStack({ item: s.item, qty: 1 }).replace(/ \(.*\)$/, "")} until it holds firm again.`,
+    world: w,
+    actor: { ...a, inventory: inv },
+    facts: { work: "repair", effort: xr.effort, skill: "crafting", item: s.item },
+  };
 }

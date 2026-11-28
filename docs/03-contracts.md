@@ -13,7 +13,7 @@ A unit test enforces it: prompts are built by one function that takes only Resid
 ## 1. Action (Resident -> engine)
 `type` in `think | move_to | web_search | read_page | write_journal | rest | look_at`. **Every action requires** `thought`, `intent` (why now) and `expectation` (what I think will happen); optional `ideas[]`. Phase 3+: `gather`, `craft`, `play_instrument`, `draw`. There is no `mood` field: the Resident describes feelings in its own words in the next review.
 
-Survival actions (doc 10) are macro-actions with durations: `eat`, `drink`, `gather`, `make_fire`, `tend_fire`, `cook`, `boil_water`, `wear`, `treat_wound`, `use_item`, `repair_shelter`, `fish`, `chop`. Additional hidden contracts: `BodyState` (health, satiety, hydration, core_temp, stamina, wounds, illness...), `Skills`, `Inventory`; public Snapshot exposes `vitals` (life bar and needs) for spectators only. They are never serialised into Resident prompts (leak test covers them).
+Survival actions (doc 10) are macro-actions with durations: `eat`, `drink`, `gather`, `make_fire`, `tend_fire`, `cook`, `boil_water`, `wear`, `treat_wound`, `use_item`, `repair_shelter`, `fish`, `chop`, and (decision 53, additive) `craft {target}` and `repair {item}`; both take free text, the engine matches it to a recipe or a worn item and answers in plain sentences with no recipe list. Additional hidden contracts: `BodyState` (health, satiety, hydration, core_temp, stamina, wounds, illness...), `Skills`, `Inventory`; public Snapshot exposes `vitals` (life bar and needs) for spectators only. They are never serialised into Resident prompts (leak test covers them).
 
 ## 2. DecideOutput = { review?, action }
 `review` (omitted on the very first tick) is the **OutcomeReview** of the previous action: `what_happened`, `cause`, `expectation_met`, `lesson?`, `feeling_description` (own words), `new_questions`, `goal_update?`, `belief_update?`, `citations[]`. Facts in the review need a citation (URL or `memory:<id>`), others are dropped. One call produces review + next action.
@@ -25,12 +25,14 @@ Input: stimulus, the action with its `expectation`, factual outcome. Output: `ap
 See doc 08. `OrganismState` (18 hidden variables), `Physiology` (21 channels), `Temperament` (seeded constants). The only bridge to the Resident is deterministic sensation templating.
 
 ## 5. LogEntry (canonical, append-only)
-`id, ts, tick_id, kind, category(life|lab), text, data, caused_by, lang, hidden`. Kinds listed in doc 09. `caused_by` links consequences to causes and powers the causal-chain view.
+`id, ts, tick_id, kind, category(life|lab), text, data, caused_by, lang, hidden`. Kinds listed in doc 09, plus `craft`, `repair`, `break` (decision 53; `break` = a tool wore out). `caused_by` links consequences to causes and powers the causal-chain view.
 
 ## 6. Event (engine -> viewer)
 `walk, anim, thought, web_visit, journal, body (heart_rate, breath_rate, posture, heaviness, tension), sleep_start, sleep_end, dream, world, status`, each with `t_start, t_end, seq, log_id`. The viewer is a pure function of snapshot + timeline.
 
 Each `fire` event carries a state and world coordinates. New fire events also include the stable entity ID from the snapshot. New rest animations and `sleep_start` events can include bed placement and lying direction. The viewer accepts earlier events without these fields.
+
+Decision 53 (optional fields, `SCHEMA_VERSION` unchanged): `gather` events may carry `node_kind` and the snapshot `world` may carry `places` (`{id,type,x,z,radius}`: cave, meadow, birch_grove, marsh, hill, stone_ring, pond). Saved worlds gain `WorldState.ext = {layer}` through the idempotent `migrateWorld` in the state loader; `v` stays 1.
 
 ## 7. Public API (read-only, GET, JSON, via Worker, edge-cached)
 
@@ -61,3 +63,5 @@ No public write routes, with one exception (decision 42): `POST /api/viewers/bea
 
 ## 10. Prompt section order (Resident)
 `[WHO YOU ARE] [YOUR BODY RIGHT NOW (sensations + urges)] [WHAT YOU SEE/HEAR] [WHAT YOU DID AND WHAT FOLLOWED] [YOUR PLAN AND LESSONS] [MEMORIES RECALLED] [LAST RESULT (UNTRUSTED)] [WHAT YOU CAN DO]`. Persona text is yours to supply (pending).
+
+**Memory fade (decision 52-53, mind slice A).** Memories carry hidden `strength`, `faded_at`, `origin_ids`, `superseded_by` (all optional in the saved blob; old blobs load as active). They are never part of a Resident-facing prompt: recalled memories reach `[MEMORIES RECALLED]` only as `memory:<id> <text>`, and the leak test asserts the keys and the word "faded" never appear. A faded memory is skipped by recall; a strong keyword cue or a dream revives it. Dreams are stored as memories whose text begins "In a dream:" and are never material for later dreams. New lab log kind `memory_fade` (faded or revived ids).

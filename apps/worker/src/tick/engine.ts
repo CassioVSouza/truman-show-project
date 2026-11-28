@@ -20,6 +20,8 @@ import {
   moveTo,
   perceive,
   repairShelter,
+  craft,
+  repair,
   recoverWalkPosition,
   restHeading,
   restSpot,
@@ -235,6 +237,16 @@ function fromWorld(r: WorldResult, kind: string, ok: RoutineEvent): Plan {
         skill: typeof f.skill === "string" ? f.skill : undefined,
       };
       break;
+    case "craft":
+    case "repair":
+      body = {
+        type: "work",
+        kind,
+        minutes: mins,
+        effort: typeof f.effort === "number" ? f.effort : 1.5,
+        skill: typeof f.skill === "string" ? f.skill : undefined,
+      };
+      break;
     default:
       body = { type: "work", kind, minutes: mins, effort: 1.5 };
   }
@@ -343,6 +355,10 @@ function plan(m: MindState, a: Actor, action: ActionT): Plan {
       return fromWorld(useItem(w, a, action.item, action.target), "use_item", "action_succeeded");
     case "repair_shelter":
       return fromWorld(repairShelter(w, a), "repair_shelter", "action_succeeded");
+    case "craft":
+      return fromWorld(craft(w, a, action.target), "craft", "action_succeeded");
+    case "repair":
+      return fromWorld(repair(w, a, action.item), "repair", "action_succeeded");
     case "treat_wound": {
       const untreated = m.body.wounds.some((x) => !x.treated);
       return {
@@ -502,6 +518,7 @@ export async function executeAction(
       {
         target: String(p.facts.kind ?? "plants"),
         gained: [{ item: String(p.facts.item), qty: Number(p.facts.gathered) }],
+        ...(p.facts.kind !== undefined ? { node_kind: String(p.facts.kind) } : {}),
       },
       workStart,
     );

@@ -19,7 +19,10 @@ import { LLMError, LlmClient, type LlmProvider } from "../llm";
 import {
   affectSnapshot,
   makeMemory,
+  newlyFaded,
+  pickDreamMaterial,
   pruneMemories,
+  revisit,
   recallMemories,
   toMemoryRow,
   type MemoryKind,
@@ -136,6 +139,10 @@ export function describeChoice(a: ActionT): string {
       return `to use ${a.item}`;
     case "repair_shelter":
       return "to mend the cabin";
+    case "craft":
+      return `to make ${a.target}`;
+    case "repair":
+      return `to mend ${a.item}`;
   }
 }
 
@@ -420,7 +427,17 @@ async function inner(
       const seq = mind.action_seq + 1;
       const scrub = deps.scrub ?? ((s: string) => s);
       if (recall.recalled.length > 0) {
+        const revivedIds = recall.recalled
+          .filter((m) => mind.memories.find((o) => o.id === m.id)?.faded_at != null)
+          .map((m) => m.id);
         mind = { ...mind, memories: recall.updated };
+        if (revivedIds.length > 0) {
+          log.add({
+            kind: "memory_fade",
+            text: `revived by a cue: ${revivedIds.join(", ")}`,
+            data: { action_seq: seq, memory_ids: revivedIds, revived: true, via: "cue" },
+          });
+        }
         log.add({
           kind: "memory_recall",
           text: recall.lines.join(" | ").slice(0, 500),
@@ -436,6 +453,7 @@ async function inner(
           topic?: string | null;
           appraisal?: Record<string, unknown> | null;
           causedBy?: LogRef;
+          origin_ids?: number[];
         } = {},
       ) => {
         const mem = makeMemory({
@@ -447,6 +465,7 @@ async function inner(
           importance,
           topic: opts.topic,
           affect: affectSnapshot(mind.organism.state),
+          origin_ids: opts.origin_ids,
         });
         if (!mem.text) return;
         // Avoid duplicating identical memory text in working memory (e.g. repeated lessons/reflections)
@@ -605,6 +624,21 @@ async function inner(
         causedBy: actionRef,
       });
 
+      if (out.ok && (out.facts.work === "craft" || out.facts.work === "repair") && out.facts.item)
+        log.add({
+          kind: out.facts.work,
+          text: out.text,
+          data: { action_seq: seq, item: out.facts.item, qty: out.facts.qty ?? null },
+          causedBy: outcomeRef,
+        });
+      if (typeof out.facts.broke === "string")
+        log.add({
+          kind: "break",
+          text: `${out.facts.broke} wore out and came apart.`,
+          data: { action_seq: seq, item: out.facts.broke },
+          causedBy: outcomeRef,
+        });
+
       mind = organismStep(mind, out.minutes);
       const ap = await appraise(
         mind,
@@ -635,14 +669,18 @@ async function inner(
         client.calls < plan.llmCallsLeft &&
         mind.memories.length > 0
       ) {
-        const picked = recallMemories(mind.memories, {
-          queryText: "",
-          affect: affectSnapshot(mind.organism.state),
-          nowT: mind.world.t,
-          limit: 5,
-        }).recalled; // selection only: the dream does not count as a recall
+        // 2-3 recent memories mixed with 1-2 older or faded ones (decision 52); the same single call.
+        const mat = pickDreamMaterial(mind.memories, mind.world.t);
+        const picked = [...mat.recent, ...mat.old];
+        const wasFaded = mat.old.filter((m) => m.faded_at != null).map((m) => m.id);
+        // interleave so the older ones do not sit in a separate block
+        const lines: string[] = [];
+        for (let k = 0; k < Math.max(mat.recent.length, mat.old.length); k++) {
+          if (mat.recent[k]) lines.push(mat.recent[k]!.text);
+          if (mat.old[k]) lines.push(mat.old[k]!.text);
+        }
         try {
-          const dp = buildDreamPrompt({ memories: picked.map((m) => m.text) });
+          const dp = buildDreamPrompt({ memories: lines });
           const dr = await client.generate({
             role: "dream",
             system: dp.system,
@@ -657,7 +695,26 @@ async function inner(
             data: { action_seq: seq, source_memory_ids: picked.map((m) => m.id) },
             causedBy: outcomeRef,
           });
-          encodeMemory("dream", dr.data.dream, 0.5, { topic: "dream", causedBy: dreamRef });
+          // dreaming an older or faded memory is a revisit (bumps it, revives a faded one); recent ones are untouched
+          const oldIds = new Set(mat.old.map((m) => m.id));
+          mind = {
+            ...mind,
+            memories: mind.memories.map((m) => (oldIds.has(m.id) ? revisit(m, mind.world.t) : m)),
+          };
+          if (wasFaded.length > 0) {
+            log.add({
+              kind: "memory_fade",
+              text: `revived by dreaming: ${wasFaded.join(", ")}`,
+              data: { action_seq: seq, memory_ids: wasFaded, revived: true, via: "dream" },
+              causedBy: dreamRef,
+            });
+          }
+          // told as a dream in prose, so it is never read back as something that happened
+          encodeMemory("dream", `In a dream: ${dr.data.dream}`, 0.5, {
+            topic: "dream",
+            causedBy: dreamRef,
+            origin_ids: picked.map((m) => m.id),
+          });
         } catch (e) {
           // a failed dream costs nothing but the call; the sleep itself is unaffected
           log.add({
@@ -706,7 +763,18 @@ async function inner(
           },
         );
       }
-      mind = { ...mind, memories: pruneMemories(mind.memories, mind.world.t) };
+      {
+        const before = mind.memories;
+        mind = { ...mind, memories: pruneMemories(before, mind.world.t) };
+        const gone = newlyFaded(before, mind.memories);
+        if (gone.length > 0) {
+          log.add({
+            kind: "memory_fade",
+            text: `faded: ${gone.join(", ")}`,
+            data: { action_seq: seq, memory_ids: gone, revived: false },
+          });
+        }
+      }
 
       const item: HistoryItem = {
         seq,

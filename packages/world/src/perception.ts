@@ -4,7 +4,13 @@ import { WORLD_CONFIG, type WorldConfig } from "./config";
 import { fireState } from "./fire";
 import { dist, insideCabin, nearestOnPolyline } from "./map";
 import { environmentAt, mapOf } from "./world";
+import { placeAt, placesOf } from "./extras";
+import type { NodeKind } from "./types";
 import {
+  CAVE_COVER_LINE,
+  PLACE_HERE,
+  PLACE_WORDS,
+  POND_NAME,
   CABIN_WORDS,
   EDGE_WORDS,
   LIGHT_LINE,
@@ -22,6 +28,8 @@ import {
 } from "./vocab";
 import { weatherAt } from "./climate";
 import type { Pose, Vec, WorldState } from "./types";
+
+const TREE_KINDS: readonly NodeKind[] = ["tree", "birch_tree", "pine_tree"];
 
 interface Seen {
   label: string; // singular phrase, also the grouping key
@@ -101,6 +109,7 @@ export function perceive(
   const range = visibleRange(w, pose, detail, cfg);
   const half = pc.fovDeg / 2;
   const burning = w.fires.filter((f) => fireState(f, w.t, cfg) !== "out");
+  const places = placesOf(w, cfg);
 
   const raw: { label: string; many: string; at: Vec; edgeDist?: number }[] = [];
   if (inside) {
@@ -128,6 +137,16 @@ export function perceive(
       at: rp,
       edgeDist: Math.max(0, dist(pose, rp) - map.riverWidth / 2),
     });
+    for (const pl of places) {
+      const words = PLACE_WORDS[pl.type];
+      if (words)
+        raw.push({
+          label: words,
+          many: words,
+          at: pl,
+          edgeDist: Math.max(0, dist(pose, pl) - pl.radius),
+        });
+    }
     raw.push({ label: SPRING_WORDS, many: SPRING_WORDS, at: map.spring });
     raw.push({
       label: POOL_WORDS,
@@ -206,6 +225,7 @@ function placeLines(
   const pl = cfg.perception.place;
   const map = mapOf(w, cfg);
   const inside = shelter === "cabin";
+  const here = placeAt(w, pose, cfg);
   const out: string[] = [];
   const at = (d: number, p: Vec): string => {
     const dir = directionPhrase(bearingDeg(pose, p));
@@ -222,8 +242,11 @@ function placeLines(
     {
       name: "the still pool",
       d: Math.max(0, dist(pose, map.pool) - map.pool.radius),
-      p: map.pool,
+      p: map.pool as Vec,
     },
+    ...placesOf(w, cfg)
+      .filter((p) => p.type === "pond")
+      .map((p) => ({ name: POND_NAME, d: Math.max(0, dist(pose, p) - p.radius), p: p as Vec })),
   ].sort((a, b) => a.d - b.d);
   const water = waters[0] as (typeof waters)[number];
   const fire = burning
@@ -237,6 +260,8 @@ function placeLines(
     out.push("You are just outside the cabin.");
   } else if (water.d <= pl.atWater) {
     out.push(`You are beside ${water.name}.`);
+  } else if (here) {
+    out.push(PLACE_HERE[here.type]);
   } else if (dist(pose, map.stations.clearing) <= pl.clearing) {
     out.push("You are in a clearing.");
   } else {
@@ -245,7 +270,12 @@ function placeLines(
   if (!inside && cabinD > pl.nearCabin && cabinD <= pl.nearbyMax) {
     out.push(`The cabin is ${at(cabinD, { x: 0, z: 0 })}.`);
   }
-  if (shelter === "canopy") out.push("Branches overhead break some of the wind and rain.");
+  if (shelter === "canopy")
+    out.push(
+      here?.type === "cave"
+        ? CAVE_COVER_LINE
+        : "Branches overhead break some of the wind and rain.",
+    );
   if (shelter === "open") out.push("There is no cover overhead here.");
   if (!(water.d <= pl.atWater && !inside) && water.d <= pl.nearbyMax && !inside) {
     out.push(`The nearest water is ${water.name}, ${at(water.d, water.p)}.`);
@@ -319,7 +349,8 @@ export function occupancyGrid(
       if (Math.hypot(p.x, p.z) >= map.radius) v = 1;
       else if (
         dist(p, nearestOnPolyline(p, map.river)) <= map.riverWidth / 2 ||
-        dist(p, map.pool) <= map.pool.radius
+        dist(p, map.pool) <= map.pool.radius ||
+        placesOf(w, cfg).some((pd) => pd.type === "pond" && dist(p, pd) <= pd.radius)
       )
         v = 2;
       else if (
@@ -329,7 +360,9 @@ export function occupancyGrid(
       )
         v = 1;
       else if (
-        w.nodes.some((n) => n.kind === "tree" && dist(n, p) <= cell / 2 + cfg.map.treeTrunkRadius)
+        w.nodes.some(
+          (n) => TREE_KINDS.includes(n.kind) && dist(n, p) <= cell / 2 + cfg.map.treeTrunkRadius,
+        )
       )
         v = 1;
       cells.push(v);

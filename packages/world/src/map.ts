@@ -45,6 +45,8 @@ export interface WorldMap {
   edges: Record<string, string[]>;
   nodes: ResourceNode[]; // initial nodes, amounts not yet set
   campfires?: readonly Vec[]; // outdoor fire rings when planning a walk
+  /** Only on the "full" map from walkMapOf: expansion-layer ponds (decision 53). Never in generateMap output. */
+  ponds?: readonly (Vec & { radius: number })[];
 }
 
 const cache = new Map<number, WorldMap>();

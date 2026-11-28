@@ -3,6 +3,7 @@ import "./styles.css";
 import { ViewerBeat, getViewerToken } from "./api/viewerBeat";
 import { createViewerApiClient, type SnapshotFeedResult, type StatusPayload } from "./api/client";
 import { stationLabel, t, type UiLang } from "./i18n";
+import { PLACE_LABELS } from "./scene/placeLabels";
 import { WorldScene, type CameraMode } from "./scene/worldScene";
 import {
   evaluateTimeline,
@@ -64,6 +65,7 @@ class ViewerApp {
 
   private playheadMs = Date.now();
   private cameraMode: CameraMode = "follow";
+  private placeFocused = false;
 
   private searchOpen = false;
   private searchQuery = "";
@@ -356,13 +358,22 @@ class ViewerApp {
       this.replaySnapshots = feed.replay_snapshots ?? [];
       this.status = feed.status;
       this.feedState = feed.state;
+      if (wasDemo !== (feed.state === "demo")) this.renderChrome();
       this.renderedStatusChips = "";
       this.renderFeedStatus();
 
       if (this.snapshot) {
         if (!this.sceneInitialized) this.initScene();
-        if (newSnapshot)
+        if (newSnapshot) {
           this.worldScene?.applyFeedGeometry(this.snapshot, this.events, this.replaySnapshots);
+          // Demo preview only: `?place=cave` opens straight on a place.
+          const want = new URLSearchParams(location.search).get("place");
+          if (want && feed.state === "demo" && !this.placeFocused) {
+            this.placeFocused = true;
+            this.cameraMode = "world";
+            this.worldScene?.focusPlace(want);
+          }
+        }
         const isDemo = feed.state === "demo";
         this.timelineBounds = isDemo
           ? getTimelineBounds(this.snapshot, this.events)
@@ -601,6 +612,28 @@ class ViewerApp {
             label,
           ),
         );
+      }
+      // Demo preview only: quick jumps to the expansion places.
+      if (this.feedState === "demo") {
+        for (const place of this.snapshot?.world.places ?? []) {
+          const names = PLACE_LABELS[place.type];
+          if (!names) continue;
+          camBox.appendChild(
+            el(
+              "button",
+              {
+                type: "button",
+                class: "pill-btn",
+                onClick: () => {
+                  this.cameraMode = "world";
+                  this.worldScene?.focusPlace(place.type);
+                  this.renderChrome();
+                },
+              },
+              this.lang === "pt-BR" ? names.pt : names.en,
+            ),
+          );
+        }
       }
     }
   }
