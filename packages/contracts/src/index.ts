@@ -62,6 +62,9 @@ export const Action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("repair_shelter"), ...base }),
   z.object({ type: z.literal("fish"), ...base }),
   z.object({ type: z.literal("chop"), target: z.string().max(80), ...base }),
+  // decision 53: free-text target; the engine matches it to a recipe, no hints are given
+  z.object({ type: z.literal("craft"), target: z.string().max(80), ...base }),
+  z.object({ type: z.literal("repair"), item: z.string().max(80), ...base }),
 ]);
 export type Action = z.infer<typeof Action>;
 
@@ -239,6 +242,7 @@ export const LogKind = z.enum([
   "dream",
   "memory_write",
   "memory_recall",
+  "memory_fade",
   "discovery",
   "question",
   "belief",
@@ -258,6 +262,9 @@ export const LogKind = z.enum([
   "system",
   "translation",
   "tick",
+  "craft", // decision 53: something was made
+  "repair", // something was mended
+  "break", // a tool wore out and came apart
 ]);
 export const LogEntry = z.object({
   id: z.number().int(),
@@ -317,6 +324,7 @@ export const Event = z.discriminatedUnion("kind", [
     z.object({
       target: z.string(),
       gained: z.array(z.object({ item: z.string(), qty: z.number() })),
+      node_kind: z.string().optional(), // viewer model hint (decision 53)
     }),
   ),
   ev(
@@ -348,6 +356,18 @@ export const Snapshot = z.object({
     seed: z.number().int(),
     weather: z.string(),
     time_of_day: z.enum(["dawn", "day", "dusk", "night"]).optional(),
+    /** Expansion-layer places (decision 53), static per seed and layer. Absent on older snapshots. */
+    places: z
+      .array(
+        z.object({
+          id: z.string(),
+          type: z.string(),
+          x: z.number(),
+          z: z.number(),
+          radius: z.number(),
+        }),
+      )
+      .optional(),
     entities: z.array(
       z.object({
         id: z.string(),

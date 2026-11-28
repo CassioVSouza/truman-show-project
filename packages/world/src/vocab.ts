@@ -1,6 +1,6 @@
 // Plain-language words the Resident may read. Describes the world only: no body, no hidden state.
 import type { Station } from "@truman/contracts";
-import type { FireState, NodeKind, ResourceNode, WeatherKind } from "./types";
+import type { FireState, NodeKind, PlaceType, ResourceNode, WeatherKind } from "./types";
 
 export const STATION_PHRASE: Record<Station, string> = {
   desk: "the desk",
@@ -81,8 +81,58 @@ export function nodeWords(n: ResourceNode): Words {
       return has
         ? w("a neat stack of split firewood", "stacks of firewood")
         : w("a bare patch where firewood was stacked", "bare patches");
+    case "birch_tree":
+      return has
+        ? w("a slender birch with pale, peeling bark", "slender birches with pale bark")
+        : w("a slender birch, its bark stripped low", "slender birches with stripped bark");
+    case "pine_tree":
+      return w("a dark pine with beads of sticky sap on its trunk", "dark pines");
+    case "fibre_plant":
+      return has
+        ? w("a stand of tall, stringy-stemmed plants", "stands of tall stringy plants")
+        : w("a stand of cut and broken stalks", "stands of broken stalks");
+    case "hazel_thicket":
+      return has
+        ? full > 0.5
+          ? w("a hazel thicket hung with nuts", "hazel thickets hung with nuts")
+          : w("a hazel thicket with a few nuts left", "hazel thickets with a few nuts")
+        : w("a hazel thicket with bare twigs", "hazel thickets with bare twigs");
+    case "wild_hive":
+      return has
+        ? w("a hollow in an old trunk, bees going in and out", "hollow trunks humming with bees")
+        : w("a hollow in an old trunk, quiet now", "quiet hollow trunks");
+    case "nest_site":
+      return has
+        ? w("a nest of grass and down with eggs in it", "grass nests with eggs in them")
+        : w("an empty nest of trampled grass", "empty nests of grass");
+    case "bone_scatter":
+      return has
+        ? w("a scatter of old pale bones", "scatters of old pale bones")
+        : w("bare ground where old bones lay", "bare ground");
   }
 }
+
+/** Landmarks seen from a distance (birch groves are seen as their trees). */
+export const PLACE_WORDS: Partial<Record<PlaceType, string>> = {
+  cave: "a low rock overhang with a dark hollow beneath it",
+  meadow: "an open meadow of long grass",
+  marsh: "a stretch of boggy ground, soft and dark with standing water",
+  hill: "a broad rounded hill rising above the trees",
+  stone_ring: "a ring of tall upright stones",
+  pond: "a small pond, dark and still, rimmed with reeds",
+};
+/** The where-am-I line when standing in a place. */
+export const PLACE_HERE: Record<PlaceType, string> = {
+  cave: "You are under a rock overhang.",
+  meadow: "You are in an open meadow.",
+  birch_grove: "You are among slender birches.",
+  marsh: "You are in boggy ground.",
+  hill: "You are on a broad hill.",
+  stone_ring: "You are inside a ring of standing stones.",
+  pond: "You are beside the small pond.", // same words as the nearest-water line
+};
+export const CAVE_COVER_LINE = "Rock overhead keeps off the wind and rain.";
+export const POND_NAME = "the small pond";
 
 export function fireWords(s: FireState): Words {
   switch (s) {

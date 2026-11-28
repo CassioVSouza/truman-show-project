@@ -20,7 +20,33 @@ export type NodeKind =
   | "clay_bank"
   | "reed_bed"
   | "fish_shoal"
-  | "woodpile";
+  | "woodpile"
+  // expansion layer (decision 53)
+  | "birch_tree"
+  | "pine_tree"
+  | "fibre_plant"
+  | "hazel_thicket"
+  | "wild_hive"
+  | "nest_site"
+  | "bone_scatter";
+
+export type PlaceType =
+  "cave" | "meadow" | "birch_grove" | "marsh" | "hill" | "stone_ring" | "pond";
+
+/** A named stretch of ground added by an expansion layer. Static per (seed, layer). */
+export interface Place {
+  id: string;
+  type: PlaceType;
+  x: number;
+  z: number;
+  radius: number;
+  layer: number;
+}
+
+/** Marks which expansion layers have been applied to a saved world (see migrateWorld). */
+export interface WorldExt {
+  layer: number;
+}
 
 export interface ResourceNode {
   id: string;
@@ -54,6 +80,8 @@ export interface WorldState {
   nodes: ResourceNode[];
   fires: Fire[];
   nextFireId: number;
+  /** Absent on worlds saved before decision 53; added (idempotently) by migrateWorld. `v` stays 1. */
+  ext?: WorldExt;
 }
 
 export interface Pose extends Vec {

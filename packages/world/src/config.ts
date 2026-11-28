@@ -1,5 +1,13 @@
 // All tunable numbers of the world live here. Tune rates; never inject story.
 import type { NodeKind, Season, WeatherKind } from "./types";
+import {
+  EXPANSION,
+  EXT_ITEM_DEFS,
+  EXT_NODE_DEFS,
+  EXT_NODE_TOOL_USE,
+  EXT_TARGET_WORDS,
+  EXT_WEAR,
+} from "./expansion";
 
 type PerSeason = Record<Season, number>;
 const ps = (spring: number, summer: number, autumn: number, winter: number): PerSeason => ({
@@ -20,6 +28,8 @@ export interface NodeDef {
   yieldPerMin: number; // units per minute at neutral skill
   skill: string;
   needsTool?: string; // item id that must be carried
+  /** A carried tool that speeds this node up (scaled by its condition); `required` blocks gathering without it. */
+  toolUse?: { item: string; factor: number; required?: boolean };
   rainRegrow: number; // extra regrowth fraction while raining
 }
 
@@ -49,6 +59,8 @@ export interface ItemDef {
   fuelMinutes?: number; // burn time when added to a fire
   cooksTo?: string;
   medicinal?: boolean;
+  /** Tools lose condition per use and break at zero; `repair` names the material that mends them. */
+  wear?: { perUse: number; repair?: { item: string; qty: number; gain: number } };
 }
 
 export const WORLD_CONFIG = {
@@ -142,6 +154,10 @@ export const WORLD_CONFIG = {
       clay_bank: 1.15,
       deadwood: 0.43,
       woodpile: 0.43,
+      birch_tree: 0.3,
+      pine_tree: 0.35,
+      hazel_thicket: 0.7,
+      wild_hive: 0.45,
     } as Partial<Record<NodeKind, number>>,
     springRadius: 1.55,
     hearthRadius: 0.52,
@@ -253,11 +269,13 @@ export const WORLD_CONFIG = {
     place: { nearCabin: 6, atWater: 3, clearing: 8, nearbyMax: 150 },
   },
   occupancy: { cell: 2, half: 40 },
+  expansion: EXPANSION, // decision 53
 };
 
 export type WorldConfig = typeof WORLD_CONFIG;
 
 export const NODE_DEFS: Record<NodeKind, NodeDef> = {
+  ...EXT_NODE_DEFS,
   berry_bush: DEF({
     item: "berries",
     lookalikeItem: "lookalike_berries",
@@ -341,6 +359,8 @@ export const NODE_DEFS: Record<NodeKind, NodeDef> = {
   }),
   woodpile: DEF({ item: "firewood", cap: 10, yieldPerMin: 1, skill: "woodcutting" }),
 };
+for (const [kind, toolUse] of Object.entries(EXT_NODE_TOOL_USE))
+  NODE_DEFS[kind as NodeKind] = { ...NODE_DEFS[kind as NodeKind], toolUse };
 
 const FOOD = (
   noun: string,
@@ -362,6 +382,7 @@ const FOOD = (
 });
 
 export const ITEM_DEFS: Record<string, ItemDef> = {
+  ...EXT_ITEM_DEFS,
   dried_food: FOOD(
     "portion of dried food",
     "portions of dried food",
@@ -513,6 +534,9 @@ export const ITEM_DEFS: Record<string, ItemDef> = {
   reeds: { noun: "reed", plural: "reeds", kind: "material", words: ["reed", "reeds"] },
 };
 
+for (const [id, wear] of Object.entries(EXT_WEAR))
+  ITEM_DEFS[id] = { ...(ITEM_DEFS[id] as ItemDef), wear };
+
 export const STARTER_KIT: { item: string; qty: number; props?: Record<string, unknown> }[] = [
   { item: "dried_food", qty: 6 },
   { item: "fruit", qty: 3 },
@@ -529,7 +553,8 @@ export const STARTER_KIT: { item: string; qty: number; props?: Record<string, un
 export const STARTER_WOODPILE_LOGS = 10;
 
 /** Words the Resident uses to name a target -> node kinds (first matching entry wins). */
-export const TARGET_WORDS: { kinds: NodeKind[]; words: string[] }[] = [
+export const TARGET_WORDS: { kinds: NodeKind[]; words: string[]; boundary?: boolean }[] = [
+  ...EXT_TARGET_WORDS,
   { kinds: ["berry_bush"], words: ["berry", "berries", "bush"] },
   { kinds: ["fruit_tree"], words: ["fruit", "apple", "orchard"] },
   { kinds: ["root_patch"], words: ["root", "roots", "tuber", "dig"] },
