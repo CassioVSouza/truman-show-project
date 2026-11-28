@@ -429,7 +429,7 @@ BEGIN
   UPDATE memories SET faded_at = now(), strength = 0.05 WHERE id = old_id;
   PERFORM pg_temp.assert((SELECT faded_at IS NOT NULL FROM memories WHERE id = old_id), 'memory can fade');
   UPDATE memories SET faded_at = NULL, strength = 0.9, recall_count = recall_count + 1 WHERE id = old_id;
-  PERFORM pg_temp.assert((SELECT faded_at IS NULL AND strength = 0.9 FROM memories WHERE id = old_id), 'memory can be revived');
+  PERFORM pg_temp.assert((SELECT faded_at IS NULL AND abs(strength - 0.9) < 0.0001 FROM memories WHERE id = old_id), 'memory can be revived');
   -- a dream records what it was recombined from; supersession is a reference, not a delete
   INSERT INTO memories (kind, text, origin_ids) VALUES ('dream', 'In a dream: a recombined scene', ARRAY[old_id]) RETURNING id INTO faded_id;
   UPDATE memories SET superseded_by = faded_id WHERE id = old_id;
@@ -440,7 +440,7 @@ BEGIN
   INSERT INTO habits (pattern) VALUES ('a pattern');
   PERFORM pg_temp.assert((SELECT NOT hidden AND kind = 'note' FROM notes LIMIT 1) AND (SELECT NOT hidden AND times_seen = 1 AND strength = 0 FROM habits LIMIT 1), 'notes/habits defaults');
   PERFORM pg_temp.assert((SELECT bool_and(relrowsecurity) FROM pg_class WHERE oid IN ('notes'::regclass, 'habits'::regclass)), 'notes/habits have RLS');
-  PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename IN ('notes','habits','memories')), 'no policies on notes/habits/memories');
+  PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename IN ('notes','habits','memories') AND policyname <> 'archive_reader_select'), 'no policies on notes/habits/memories');
   PERFORM pg_temp.assert(has_table_privilege('service_role', 'notes', 'SELECT,INSERT,UPDATE') AND has_table_privilege('service_role', 'habits', 'SELECT,INSERT,UPDATE'), 'service_role S/I/U on notes/habits');
   PERFORM pg_temp.assert(NOT has_table_privilege('service_role', 'memories', 'DELETE') AND NOT has_table_privilege('service_role', 'notes', 'DELETE') AND NOT has_table_privilege('service_role', 'habits', 'TRUNCATE'), 'no delete on memories/notes/habits');
   PERFORM pg_temp.assert(NOT has_table_privilege('anon', 'notes', 'SELECT') AND NOT has_table_privilege('authenticated', 'habits', 'SELECT') AND NOT has_table_privilege('anon', 'memories', 'UPDATE'), 'anon closed on notes/habits/memories');

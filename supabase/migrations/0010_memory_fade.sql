@@ -46,5 +46,7 @@ BEGIN
     REVOKE ALL ON notes, habits FROM service_role;
     GRANT SELECT, INSERT, UPDATE ON notes, habits TO service_role;
     GRANT USAGE, SELECT ON SEQUENCE notes_id_seq, habits_id_seq TO service_role;
+    -- 0007 left platform-default DELETE/TRUNCATE on viewer_presence; api_viewer_beat is SECURITY DEFINER so it is not needed.
+    REVOKE DELETE, TRUNCATE ON viewer_presence FROM service_role;
   END IF;
 END $$;

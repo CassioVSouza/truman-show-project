@@ -1667,3 +1667,58 @@ button {
   justify-content: center;
   padding: 12px 0;
 }
+
+/* Highlights overlay (decision 55) */
+.highlights-panel {
+  position: absolute;
+  bottom: 3.6rem;
+  right: 0.75rem;
+  width: min(280px, calc(100% - 1.5rem));
+  max-height: 45%;
+  overflow-y: auto;
+  z-index: 3;
+}
+.highlights-panel[hidden] {
+  display: none;
+}
+.highlights-panel .recent-text {
+  white-space: normal;
+}
+.is-cinema-mode .highlights-panel {
+  display: none;
+}
+@media (max-width: 700px) {
+  .highlights-panel {
+    bottom: 5.2rem;
+    max-height: 35%;
+  }
+}
+
+/* What's new modal (decisions 54, 56, 57) */
+.whats-new-card {
+  width: min(560px, 100%);
+}
+.whats-new-heading {
+  margin: 0 0 0.25rem 0;
+}
+.whats-new-entry h3 {
+  margin: 0.8rem 0 0.35rem 0;
+  font-size: 0.95rem;
+}
+.whats-new-date {
+  white-space: nowrap;
+}
+.whats-new-list {
+  margin: 0 0 0.9rem 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.88rem;
+}
+.whats-new-image {
+  display: block;
+  max-width: 100%;
+  border-radius: 8px;
+  margin: 0.4rem 0;
+}

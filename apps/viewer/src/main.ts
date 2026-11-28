@@ -1,4 +1,4 @@
-import type { Event, ReplaySnapshot, SearchResponse, Snapshot } from "@truman/contracts";
+import type { Event, LogEntry, ReplaySnapshot, SearchResponse, Snapshot } from "@truman/contracts";
 import "./styles.css";
 import { ViewerBeat, getViewerToken } from "./api/viewerBeat";
 import { createViewerApiClient, type SnapshotFeedResult, type StatusPayload } from "./api/client";
@@ -21,7 +21,10 @@ import {
   staticRefreshDelay,
   type LivePlayback,
 } from "./state/livePlayback";
-import { clear, el, formatDateTime } from "./ui/dom";
+import { mergeEntries, selectHighlights } from "./state/highlights";
+import { hasUnseenPatchNotes, markPatchNotesSeen, PATCH_NOTES } from "./state/patchNotes";
+import { highlightLine } from "./ui/highlightText";
+import { clear, el, formatDateTime, formatTime } from "./ui/dom";
 import {
   computeVitalTrends,
   extractRecentActivity,
@@ -41,6 +44,9 @@ import { renderVitalsHud } from "./ui/vitalsHud";
 
 type Section = "life" | "lab";
 
+const HIGHLIGHTS_REFRESH_MS = 90_000;
+const HIGHLIGHTS_FETCH_LIMIT = 100;
+
 class ViewerApp {
   private readonly api = createViewerApiClient();
   private lang: UiLang = "en";
@@ -52,6 +58,9 @@ class ViewerApp {
   private sidebarCollapsed = false;
   private mobileHudExpanded = false;
   private recentCollapsed = false;
+  private highlightsCollapsed = false;
+  private logCache: LogEntry[] = [];
+  private renderedHighlights = "";
 
   private snapshot: Snapshot | null = null;
   private prevVitals: VitalsSnapshot | null = null;
@@ -93,6 +102,8 @@ class ViewerApp {
   private thoughtOverlayEl!: HTMLElement;
   private nowDoingOverlayEl!: HTMLElement;
   private recentFeedEl!: HTMLElement;
+  private highlightsEl!: HTMLElement;
+  private whatsNewEl!: HTMLElement;
   private cinemaExitEl!: HTMLElement;
   private hudSidebarEl!: HTMLElement;
   private tabPopupBackdropEl!: HTMLElement;
@@ -106,12 +117,150 @@ class ViewerApp {
     this.mountShell();
     this.bindGlobalKeys();
     void this.refreshFeed();
+    this.renderHighlights();
+    void this.refreshHighlights();
+    window.setInterval(() => {
+      if (document.visibilityState === "visible") void this.refreshHighlights();
+    }, HIGHLIGHTS_REFRESH_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") void this.refreshHighlights();
+    });
+    if (hasUnseenPatchNotes(this.storage())) this.openWhatsNew();
     this.startPlaybackClock();
     this.startViewerBeat();
   }
 
   private viewersEl: HTMLElement = el("span", { class: "badge badge-viewers", role: "status" });
   private viewerCount: number | null = null;
+
+  private storage(): Storage | null {
+    try {
+      return window.localStorage;
+    } catch {
+      return null;
+    }
+  }
+
+  private async refreshHighlights(): Promise<void> {
+    try {
+      const res = await this.api.getLog({ category: "life", limit: HIGHLIGHTS_FETCH_LIMIT });
+      if (res.error) return;
+      this.logCache = mergeEntries(this.logCache, res.items);
+      this.renderHighlights();
+    } catch {
+      // highlights are optional; keep what we have
+    }
+  }
+
+  private renderHighlights(): void {
+    const items = selectHighlights(this.logCache);
+    const identity = JSON.stringify([this.lang, this.highlightsCollapsed, items]);
+    if (identity === this.renderedHighlights) return;
+    this.renderedHighlights = identity;
+    clear(this.highlightsEl);
+    this.highlightsEl.classList.toggle("is-collapsed", this.highlightsCollapsed);
+    this.highlightsEl.append(
+      el(
+        "button",
+        {
+          type: "button",
+          class: "recent-feed-toggle",
+          "aria-expanded": String(!this.highlightsCollapsed),
+          onClick: () => {
+            this.highlightsCollapsed = !this.highlightsCollapsed;
+            this.renderHighlights();
+          },
+        },
+        el("span", { class: "recent-feed-title" }, t(this.lang, "highlightsTitle")),
+        el("span", { class: "recent-feed-chevron" }, this.highlightsCollapsed ? "▴" : "▾"),
+      ),
+    );
+    if (this.highlightsCollapsed) return;
+    if (items.length === 0) {
+      this.highlightsEl.append(el("p", { class: "muted-note" }, t(this.lang, "highlightsEmpty")));
+      return;
+    }
+    const list = el("ul", { class: "recent-feed-list" });
+    for (const h of items) {
+      list.appendChild(
+        el(
+          "li",
+          null,
+          el(
+            "button",
+            {
+              type: "button",
+              class: "recent-feed-btn",
+              title: t(this.lang, "inspectContext"),
+              onClick: () =>
+                void openContextModal(this.contextModalEl, this.api, h.logId, this.lang),
+            },
+            el(
+              "span",
+              { class: "recent-feed-item-inner" },
+              el("span", { class: "recent-time tabular-num" }, formatTime(h.ts).slice(0, 5)),
+              el("span", { class: "recent-text" }, highlightLine(this.lang, h)),
+            ),
+          ),
+        ),
+      );
+    }
+    this.highlightsEl.append(list);
+  }
+
+  private openWhatsNew(): void {
+    clear(this.whatsNewEl);
+    const card = el("div", {
+      class: "modal-card whats-new-card",
+      role: "dialog",
+      "aria-label": t(this.lang, "whatsNew"),
+    });
+    card.append(
+      el("h2", { class: "whats-new-heading" }, t(this.lang, "whatsNew")),
+      el("p", { class: "muted-note" }, t(this.lang, "whatsNewIntro")),
+    );
+    for (const note of PATCH_NOTES) {
+      const section = el("section", { class: "whats-new-entry" });
+      section.append(
+        el(
+          "h3",
+          null,
+          note.title[this.lang],
+          " ",
+          el("span", { class: "muted-note tabular-num whats-new-date" }, note.date),
+        ),
+      );
+      if (note.image) {
+        section.append(
+          el("img", {
+            class: "whats-new-image",
+            src: note.image.src,
+            alt: note.image.alt[this.lang],
+            loading: "lazy",
+          }),
+        );
+      }
+      const list = el("ul", { class: "whats-new-list" });
+      for (const item of note.items) list.append(el("li", null, item[this.lang]));
+      section.append(list);
+      card.append(section);
+    }
+    card.append(
+      el(
+        "button",
+        { type: "button", class: "pill-btn is-active", onClick: () => this.closeWhatsNew() },
+        t(this.lang, "whatsNewGotIt"),
+      ),
+    );
+    this.whatsNewEl.append(card);
+    this.whatsNewEl.hidden = false;
+  }
+
+  private closeWhatsNew(): void {
+    this.whatsNewEl.hidden = true;
+    clear(this.whatsNewEl);
+    markPatchNotesSeen(this.storage());
+  }
 
   private startViewerBeat(): void {
     this.viewersEl.hidden = true;
@@ -164,6 +313,10 @@ class ViewerApp {
       if (!action) return;
 
       if (action === "escape") {
+        if (!this.whatsNewEl.hidden) {
+          this.closeWhatsNew();
+          return;
+        }
         if (!this.contextModalEl.hidden) {
           this.contextModalEl.hidden = true;
           clear(this.contextModalEl);
@@ -190,7 +343,13 @@ class ViewerApp {
       }
 
       // Remaining shortcuts only apply when modals/popups aren't blocking
-      if (!this.contextModalEl.hidden || this.searchOpen || this.popupOpen) return;
+      if (
+        !this.whatsNewEl.hidden ||
+        !this.contextModalEl.hidden ||
+        this.searchOpen ||
+        this.popupOpen
+      )
+        return;
 
       switch (action) {
         case "camera-follow":
@@ -253,6 +412,12 @@ class ViewerApp {
     this.thoughtOverlayEl = el("div", { class: "thought-bubble" });
     this.nowDoingOverlayEl = el("div", { class: "now-doing-pill" });
     this.recentFeedEl = el("div", { class: "recent-feed" });
+    this.highlightsEl = el("div", { class: "recent-feed highlights-panel" });
+    this.whatsNewEl = el("div", { class: "modal-backdrop" });
+    this.whatsNewEl.hidden = true;
+    this.whatsNewEl.addEventListener("click", (e) => {
+      if (e.target === this.whatsNewEl) this.closeWhatsNew();
+    });
 
     this.cinemaExitEl = el(
       "button",
@@ -277,6 +442,7 @@ class ViewerApp {
         el("div", { class: "camera-controls", id: "camera-controls" }),
       ),
       el("div", { class: "stage-overlay-bottom" }, this.recentFeedEl, this.nowDoingOverlayEl),
+      this.highlightsEl,
       this.cinemaExitEl,
     );
 
@@ -317,6 +483,7 @@ class ViewerApp {
       this.tabPopupBackdropEl,
       this.searchPaletteEl,
       this.contextModalEl,
+      this.whatsNewEl,
     );
 
     this.renderChrome();
@@ -506,6 +673,11 @@ class ViewerApp {
         "div",
         { class: "topbar-actions" },
         searchTrigger,
+        el(
+          "button",
+          { type: "button", class: "pill-btn", onClick: () => this.openWhatsNew() },
+          t(this.lang, "whatsNew"),
+        ),
         cinemaBtn,
         el(
           "div",
@@ -680,6 +852,7 @@ class ViewerApp {
     this.hudSidebarEl.hidden = !snapshot;
     this.nowDoingOverlayEl.hidden = !snapshot;
     this.recentFeedEl.hidden = !snapshot;
+    this.highlightsEl.hidden = !snapshot;
     if (!snapshot) {
       this.thoughtOverlayEl.style.display = "none";
       this.renderStatusChips(null);
@@ -1177,6 +1350,8 @@ class ViewerApp {
     this.lang = lang;
     this.renderedStatusChips = "";
     this.renderChrome();
+    this.renderHighlights();
+    if (!this.whatsNewEl.hidden) this.openWhatsNew();
     this.renderFrame();
     if (this.popupOpen) {
       this.renderPopupHeader();
