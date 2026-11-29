@@ -1,0 +1,43 @@
+name: start-new-life
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: truman-new-life
+  cancel-in-progress: false
+jobs:
+  new-life:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    steps:
+      - name: Start new life
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          CLOUDFLARE_WORKER_URL: ${{ vars.CLOUDFLARE_WORKER_URL }}
+        run: |
+          set -euo pipefail
+          : "${ADMIN_TOKEN:?Add the ADMIN_TOKEN secret to the production Environment}"
+          : "${CLOUDFLARE_WORKER_URL:?Set the production Worker URL}"
+          echo "::add-mask::$ADMIN_TOKEN"
+          node --input-type=module <<'JS'
+          const url = new URL("/admin/new-life", process.env.CLOUDFLARE_WORKER_URL);
+          const response = await fetch(url, {
+            method: "POST",
+            headers: { authorization: `Bearer ${process.env.ADMIN_TOKEN}` },
+            redirect: "error",
+            signal: AbortSignal.timeout(30_000),
+          });
+          if (response.status !== 201) {
+            let error = "no error text";
+            try {
+              const body = await response.json();
+              if (typeof body?.error === "string") error = body.error.slice(0, 200);
+            } catch {}
+            console.error(`new-life failed: HTTP ${response.status}: ${error}`);
+            process.exit(1);
+          }
+          console.log("new-life accepted (HTTP 201)");
+          JS
