@@ -70,7 +70,10 @@ describe("animal layer", () => {
 
   test("an old saved state migrates once, additively", () => {
     const fresh = createWorld(9);
-    const { fauna: _f, structures: _s, plots: _p, ...old } = fresh;
+    const old: Partial<WorldState> = { ...fresh };
+    delete old.fauna;
+    delete old.structures;
+    delete old.plots;
     const m = migrateWorld(old as WorldState);
     expect(m.fauna).toEqual({ taken: [] });
     expect(m.nodes).toEqual(fresh.nodes);
