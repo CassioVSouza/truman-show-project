@@ -86,7 +86,9 @@ export const PT_BR: Record<I18nKey, string> = {
   mindEdgeOrigin: "veio de",
   mindEdgeWords: "palavras em comum",
   mindDimmedNote: "esquecido ou substituído",
-  mindOpenHint: "Clique ou pressione Enter em um nó para abrir a entrada completa.",
+  mindOpenHint:
+    "Arraste para mover, role ou use pinça para ampliar. Clique ou pressione Enter em um nó para abrir a entrada completa.",
+  mindResetView: "Redefinir visão",
   navSearches: "Histórico de buscas",
   navNotes: "Notas e construções",
   kindNote: "Nota",

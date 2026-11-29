@@ -20,7 +20,7 @@ function tired() {
   b.sleep_pressure = 0.8;
   return b;
 }
-function sleep(env: BodyEnvironment, min = 240) {
+function sleep(env: BodyEnvironment, min = 45) {
   return advanceBody(tired(), env, { asleep: true, effort: 0 }, min).state;
 }
 

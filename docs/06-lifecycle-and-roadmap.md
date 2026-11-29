@@ -19,7 +19,7 @@ The tick pipeline runs every three minutes (doc 02). Rhythms emerge from the bod
 |---|---|
 | Pause | `/admin/pause` |
 | Hibernate | `/admin/kill` or hard failure streak (state preserved, resumable) |
-| Death | Health reaches 0 (starvation, dehydration, exposure, injury, illness, poison). Causal death report logged, world frozen, viewer switches to memorial/replay. Default: no respawn, no rescue (your decision pending, doc 07) |
+| Death | Health reaches 0 (starvation, dehydration, exposure, injury, illness, poison). Causal death report logged, world frozen, viewer switches to memorial/replay. No respawn, no rescue. One-time exception (decision 72): after the first Resident's death a new individual may begin from zero; the old life stays as a hidden memorial, never deleted |
 | Open-ended | No planned finale. Life continues until death, you stop it, or the free tier becomes unsustainable |
 | Archive / replay | `/admin/export`; the viewer can switch to replay mode driven by the archive so the story stays watchable at $0 forever |
 

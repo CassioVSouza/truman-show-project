@@ -23,6 +23,24 @@ export interface PatchNoteEntry {
 /** Newest first. Add new entries at the top. */
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
+    id: "2026-11-29-b",
+    date: "2026-11-29",
+    title: {
+      en: "The first Resident has died, and a new one begins",
+      "pt-BR": "O primeiro Residente morreu, e um novo começa",
+    },
+    items: [
+      {
+        en: "The first Resident has died. Its life stays here as a memorial.",
+        "pt-BR": "O primeiro Residente morreu. A vida dele fica aqui como um memorial.",
+      },
+      {
+        en: "A new Resident now begins from nothing, with no memory of the first life.",
+        "pt-BR": "Um novo Residente agora começa do zero, sem nenhuma memória da primeira vida.",
+      },
+    ],
+  },
+  {
     id: "2026-11-29-a",
     date: "2026-11-29",
     title: {

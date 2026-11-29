@@ -354,6 +354,7 @@ async function inner(
         wakeBox.w = { in_min: x.in_min, reason: x.reason };
   };
   let searches = 0;
+  let deathEventSent = false; // a death inside a Resident action already emitted its event
   let fetches = 0;
 
   // ---- 4. body and organism catch-up to now (minute-resolution, includes any running macro-action) ----
@@ -908,13 +909,15 @@ async function inner(
         last_decision_t: tNow,
         last_decision_ms: decisionAtMs,
       };
-      for (const v of out.viewer)
+      for (const v of out.viewer) {
+        if (v.kind === "death") deathEventSent = true;
         sink.event({
           v: 1,
           actor: "resident",
           ...v,
           log_ref: v.kind === "thought" ? thoughtRef : actionRef,
         });
+      }
     }
   } else if (!mind.body.alive) {
     step = "dead";
@@ -946,15 +949,16 @@ async function inner(
       text: `Death: ${mind.body.cause_of_death ?? "unknown"}`,
       data: { report: rep ?? null },
     });
-    sink.event({
-      v: 1,
-      actor: "world",
-      log_ref: deathRef,
-      kind: "death",
-      t_start: isoAt(mind, mind.world.t),
-      t_end: isoAt(mind, mind.world.t),
-      data: { cause: mind.body.cause_of_death ?? "unknown" },
-    });
+    if (!deathEventSent)
+      sink.event({
+        v: 1,
+        actor: "world",
+        log_ref: deathRef,
+        kind: "death",
+        t_start: isoAt(mind, mind.world.t),
+        t_end: isoAt(mind, mind.world.t),
+        data: { cause: mind.body.cause_of_death ?? "unknown" },
+      });
   }
 
   // ---- 12-13 Lab sample, traces, usage, ONE commit ----

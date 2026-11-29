@@ -262,7 +262,13 @@ function stepOnce(
   let coreEq = 37 + fever * cfg.feverCoreRise;
   if (E < cfg.neutralLowE) coreEq -= cfg.coolPerDegree * (cfg.neutralLowE - E);
   else if (E > cfg.neutralHighE) coreEq += cfg.warmPerDegree * (E - cfg.neutralHighE);
-  const tau = coreEq < s.core_temp ? cfg.coreTauCoolMin : cfg.coreTauWarmMin;
+  // Rewarming from a chill (core below normal) recovers recoveryScale times faster; heating up is unchanged.
+  const tau =
+    coreEq < s.core_temp
+      ? cfg.coreTauCoolMin
+      : s.core_temp < 37
+        ? cfg.coreTauWarmMin / cfg.recoveryScale
+        : cfg.coreTauWarmMin;
   s.core_temp += (coreEq - s.core_temp) * (1 - Math.exp(-dt / tau));
   const skinEq = clamp(33 - 0.45 * Math.max(0, 22 - E) + 0.2 * Math.max(0, E - 30), 8, 37);
   s.skin_temp += (skinEq - s.skin_temp) * (1 - Math.exp(-dt / cfg.skinTauMin));
@@ -285,16 +291,20 @@ function stepOnce(
       cfg.hydrationDrainPerH * (asleep ? 0.6 : 0.7 + 0.3 * effort) * hot * (1 + 0.3 * fever) * h,
   );
   const rq = asleep ? restQuality(s, env, E, cfg) : 1;
-  if (asleep) s.stamina = Math.min(100, s.stamina + cfg.sleepRestorePerH * rq * h);
+  if (asleep)
+    s.stamina = Math.min(100, s.stamina + cfg.sleepRestorePerH * cfg.recoveryScale * rq * h);
   else {
     const rate =
       effort < 1
-        ? cfg.staminaRestPerH + (-cfg.staminaDrainAwakePerH - cfg.staminaRestPerH) * effort
+        ? cfg.staminaRestPerH * cfg.recoveryScale +
+          (-cfg.staminaDrainAwakePerH - cfg.staminaRestPerH * cfg.recoveryScale) * effort
         : -cfg.staminaDrainAwakePerH * effort;
     s.stamina = clamp(s.stamina + (rate - 1.5 * s.shiver) * h, 0, 100);
   }
   s.sleep_pressure = clamp(
-    s.sleep_pressure + (asleep ? -cfg.sleepPressureDropPerH * rq : cfg.sleepPressureBuildPerH) * h,
+    s.sleep_pressure +
+      (asleep ? -cfg.sleepPressureDropPerH * cfg.recoveryScale * rq : cfg.sleepPressureBuildPerH) *
+        h,
     0,
     1,
   );
@@ -322,6 +332,7 @@ function stepOnce(
     else {
       w.severity -=
         cfg.woundHealPerH[w.type] *
+        cfg.recoveryScale *
         (w.treated ? cfg.treatedHealMult : 1) *
         (0.5 + s.immune) *
         (met ? 1 : 0.3) *
@@ -343,7 +354,12 @@ function stepOnce(
     else {
       const calm = asleep || effort <= 0.5 ? 1.3 : 1;
       c.severity -=
-        cfg.illnessRecoverPerH * (0.5 + s.immune) * calm * (s.hydration > 20 ? 1 : 0.5) * h;
+        cfg.illnessRecoverPerH *
+        cfg.recoveryScale *
+        (0.5 + s.immune) *
+        calm *
+        (s.hydration > 20 ? 1 : 0.5) *
+        h;
     }
     if (
       c.name === "food_poisoning" &&
@@ -428,7 +444,8 @@ function stepOnce(
   if (s.core_temp < cfg.hypothermiaBelowC) mark(s, "hypothermia");
   if (s.core_temp > cfg.heatstrokeAboveC) mark(s, "hyperthermia");
   let regen = 0;
-  if (total === 0 && met) regen = cfg.healthRegenPerH * h * (asleep ? 1 + 0.5 * rq : 1);
+  if (total === 0 && met)
+    regen = cfg.healthRegenPerH * cfg.recoveryScale * h * (asleep ? 1 + 0.5 * rq : 1);
   s.health = Math.min(100, s.health + regen - total);
 
   // ---------- reflexes and early-wake edges ----------

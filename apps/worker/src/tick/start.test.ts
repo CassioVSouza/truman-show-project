@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { runLiveTick } from "../index";
 import { InMemoryLease } from "../governor";
 import { FakeProvider } from "../llm";
-import { startResident } from "./start";
+import { startNewLife, startResident } from "./start";
 import { SimDb } from "./testkit";
 import type { MindState } from "./state";
 
@@ -72,5 +72,34 @@ test("a held tick lease prevents concurrent start and a failed start releases it
   expect(lease.row?.holder).toBe("tick");
   await lease.release("tick");
   await expect(startResident(db, lease, now)).rejects.toThrow("test DB failure");
+  expect(lease.row).toBeNull();
+});
+
+test("new life calls admin_new_life with a fresh empty genesis under the lease and releases it", async () => {
+  const born = new Date("2026-11-30T12:00:00Z");
+  const lease = new InMemoryLease();
+  const seen: string[] = [];
+  const rpc = async (name: string, args: Record<string, unknown>) => {
+    seen.push(name);
+    expect(args["p_holder"]).toBe(lease.row?.holder);
+    expect(args["p_born_at"]).toBe(born.toISOString());
+    expect(args["p_mind"]).toMatchObject({
+      born_ms: born.getTime(),
+      history: [],
+      memories: [],
+      lessons: [],
+      questions: [],
+      goals: [],
+      beliefs: [],
+    });
+    return "started";
+  };
+  await expect(startNewLife({ rpc }, lease, () => born)).resolves.toBe("started");
+  expect(seen).toEqual(["admin_new_life"]);
+  expect(lease.row).toBeNull();
+  for (const r of ["busy", "not_dead", "already_used"]) {
+    await expect(startNewLife({ rpc: async () => r }, lease, () => born)).resolves.toBe(r);
+  }
+  await expect(startNewLife({ rpc: async () => "weird" }, lease, () => born)).rejects.toThrow();
   expect(lease.row).toBeNull();
 });

@@ -511,6 +511,25 @@ describe("admin", () => {
     expect(starts).toBe(3);
     expect(db.calls).toHaveLength(0);
   });
+  test("new-life is admin-only POST and maps every refusal to 409 without leaking state", async () => {
+    const results = ["started", "busy", "not_dead", "already_used"] as const;
+    let calls = 0;
+    const ctx = mk(new FakeRpc(), { startNewLife: async () => results[calls++]! });
+    expect((await handleApi(post("/admin/new-life", {}), ctx)).status).toBe(401);
+    expect((await handleApi(get("/admin/new-life", { headers: auth }), ctx)).status).toBe(405);
+    expect((await handleApi(post("/admin/new-life?x=1"), ctx)).status).toBe(400);
+    expect(calls).toBe(0);
+    const ok = await handleApi(post("/admin/new-life"), ctx);
+    expect(ok.status).toBe(201);
+    expect(await ok.json()).toEqual({ ok: true, action: "new-life" });
+    const errs: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      const r = await handleApi(post("/admin/new-life"), ctx);
+      expect(r.status).toBe(409);
+      errs.push(((await r.json()) as { error: string }).error);
+    }
+    expect(errs).toEqual(["tick lease is busy", "resident is alive", "new life already used"]);
+  });
   test("pause, resume, kill flip the gate flags; tick runs a tick", async () => {
     const db = new FakeRpc();
     let ticks = 0;

@@ -1730,15 +1730,34 @@ button {
 }
 
 /* Mind map (decision 62) */
-.mind-scroll {
-  overflow: auto;
+.mind-viewport {
+  position: relative;
+  overflow: hidden;
+  height: min(60vh, 520px);
   max-width: 100%;
+  touch-action: none;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);
 }
 .mind-svg {
   display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.mind-svg.is-panning {
+  cursor: grabbing;
+}
+.mind-reset {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  cursor: pointer;
 }
 .mind-lane-label {
   fill: var(--muted);

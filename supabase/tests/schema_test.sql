@@ -85,6 +85,51 @@ BEGIN
 END $$;
 ROLLBACK;
 
+-- 1d. Decision 72: one-time new life. Refuses while alive, refuses a second time, preserves and hides the old life.
+BEGIN;
+SET LOCAL ROLE service_role;
+INSERT INTO kv (key, value) VALUES
+  ('lease', jsonb_build_object('holder', 'nl', 'expires_at', clock_timestamp() + interval '2 min')),
+  ('paused', 'false'), ('kill_switch', 'false');
+DO $$
+DECLARE
+  mind1 jsonb := '{"seed":1,"station":"bed","pos":{"x":1,"z":2,"heading":0},"organism":{"temperament":{"seed":1},"state":{}},"physiology":{},"skills":{}}';
+  mind2 jsonb := '{"seed":2,"station":"bed","pos":{"x":5,"z":6,"heading":0},"organism":{"temperament":{"seed":2},"state":{}},"physiology":{},"skills":{}}';
+  old_n bigint;
+BEGIN
+  PERFORM pg_temp.assert(admin_new_life('nl', now(), mind2, '{"alive":true}') = 'not_dead', 'no new life without a Resident');
+  PERFORM pg_temp.assert(admin_start_resident('nl', now(), mind1, '{"alive":true}') = 'started', 'first life starts');
+  PERFORM pg_temp.assert(admin_new_life('nl', now(), mind2, '{"alive":true}') = 'not_dead', 'new life refused while alive');
+  PERFORM pg_temp.assert(admin_new_life('other', now(), mind2, '{"alive":true}') = 'busy', 'new life needs the lease');
+  INSERT INTO log_entries (kind, category, text) VALUES ('thought', 'life', 'old thought');
+  INSERT INTO memories (kind, text, created_at) VALUES ('experience', 'old memory', now() - interval '1 hour');
+  UPDATE resident SET status = 'dead' WHERE id = 1;
+  SELECT count(*) INTO old_n FROM log_entries;
+  PERFORM pg_temp.assert(api_list('memories') <> '[]'::jsonb, 'life 1 lists its memories');
+
+  PERFORM pg_temp.assert(admin_new_life('nl', now(), mind2, '{"alive":true}') = 'started', 'new life starts after death');
+  PERFORM pg_temp.assert((SELECT life = 2 AND status = 'running' AND x = 5 AND seq = 0 FROM resident WHERE id = 1), 'fresh resident row');
+  PERFORM pg_temp.assert((SELECT value FROM kv WHERE key = 'mind') = mind2 AND (SELECT value FROM kv WHERE key = 'world_seed') = '2'::jsonb, 'fresh stored state');
+  PERFORM pg_temp.assert((SELECT value FROM kv WHERE key = 'paused') = 'false'::jsonb, 'admin flags preserved');
+  PERFORM pg_temp.assert((SELECT count(*) FROM log_entries WHERE id <= (SELECT last_log_id FROM past_lives WHERE life = 1)) = old_n, 'old log rows all preserved');
+  PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM log_entries WHERE id <= (SELECT last_log_id FROM past_lives WHERE life = 1) AND NOT hidden), 'old log rows hidden');
+  PERFORM pg_temp.assert((SELECT kv->'mind' = mind1 AND resident->>'status' = 'dead' FROM past_lives WHERE life = 1), 'old life archived intact');
+  PERFORM pg_temp.assert(api_list('memories') = '[]'::jsonb, 'old memories hidden from live lists');
+  PERFORM pg_temp.assert((SELECT count(*) FROM memories) = 1, 'old memory row kept');
+  PERFORM pg_temp.assert(api_log() ->0->>'text' = 'admin new life', 'live log starts with the new life');
+  PERFORM pg_temp.assert(jsonb_array_length(api_log()) = 1, 'live log shows only the new life');
+
+  PERFORM pg_temp.assert(admin_new_life('nl', now(), mind2, '{"alive":true}') = 'not_dead', 'new resident is alive: refused');
+  UPDATE resident SET status = 'dead' WHERE id = 1;
+  PERFORM pg_temp.assert(admin_new_life('nl', now(), mind2, '{"alive":true}') = 'already_used', 'second new life refused');
+  BEGIN
+    UPDATE resident SET status = 'running' WHERE id = 1;
+    RAISE EXCEPTION 'revive must fail';
+  EXCEPTION WHEN integrity_constraint_violation THEN NULL;
+  END;
+END $$;
+ROLLBACK;
+
 -- 2. tick_commit: one call, causal links, events linked, resident updated
 INSERT INTO resident (id, born_at, x, z, heading, temperament, organism, physiology) VALUES (1, now(), 0, 0, 0, '{}', '{}', '{}');
 CREATE TEMP TABLE out AS SELECT tick_commit($j$

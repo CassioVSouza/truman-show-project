@@ -10,6 +10,7 @@ import {
   advanceBody,
   catchUp,
   DEFAULT_BODY_CONFIG,
+  makeBodyConfig,
   competentPolicy,
   idlePolicy,
   INNATE_KNOW_HOW,
@@ -66,11 +67,11 @@ describe("body engine", () => {
     expect(90 - r.stamina).toBeCloseTo(3.5, 0); // stamina -3.5/h awake
   });
 
-  test("sleep restores stamina +12/h and drops pressure", () => {
+  test("sleep restores stamina 12/h times recoveryScale and drops pressure", () => {
     let b = newBody({ seed: 1 });
     b = { ...b, stamina: 30, sleep_pressure: 0.8 };
     const r = advanceBody(b, mild, { asleep: true, effort: 0 }, 60).state;
-    expect(r.stamina - 30).toBeCloseTo(12, 0);
+    expect(r.stamina - 30).toBeCloseTo(12 * DEFAULT_BODY_CONFIG.recoveryScale, 0);
     expect(r.sleep_pressure).toBeLessThan(0.8);
   });
 
@@ -138,7 +139,7 @@ describe("body engine", () => {
       const a2 = advanceBody(t.state, mild, awake, 1000).state;
       if (a2.wounds.some((w) => w.infected)) treated++;
     }
-    expect(untreated).toBeGreaterThan(8);
+    expect(untreated).toBeGreaterThan(3); // faster healing (decision 73) closes some wounds before they can infect
     expect(untreated).toBeLessThan(40);
     expect(treated).toBeLessThan(untreated);
   });
@@ -279,10 +280,11 @@ describe("14-day policy simulation (stub world; rerun against the real world)", 
     expect(alive).toBeGreaterThanOrEqual(9);
   }, 20_000);
 
-  test("random usually dies, mostly by day 4-6", () => {
+  test("pre-decision-73 (recoveryScale 1): random usually dies, mostly by day 4-6", () => {
+    const config = makeBodyConfig({ recoveryScale: 1 });
     const days: number[] = [];
     for (let seed = 1; seed <= 20; seed++) {
-      const r = simulatePolicy(randomPolicy(seed), { seed });
+      const r = simulatePolicy(randomPolicy(seed), { seed, config });
       if (!r.alive) days.push(r.died_day!);
     }
     expect(days.length).toBeGreaterThanOrEqual(14);
@@ -354,5 +356,67 @@ describe("gardening skill", () => {
       old,
     );
     expect(r.skills.gardening).toBeGreaterThan(0);
+  });
+});
+
+describe("decision 73: recoveryScale multiplies recovery only", () => {
+  const cfg1 = makeBodyConfig({ recoveryScale: 1 });
+  const cfg4 = makeBodyConfig({ recoveryScale: 4 });
+  const noFood = { ...mild };
+
+  test("default is 4", () => {
+    expect(DEFAULT_BODY_CONFIG.recoveryScale).toBe(4);
+  });
+
+  test("eating and drinking restore 4x per action; item quantity (the action) is unchanged", () => {
+    const b = { ...newBody({ seed: 1 }), satiety: 10, energy_reserve: 10, hydration: 10 };
+    const eat = { type: "eat", satiety: 5, reserve: 2, hydration: 1, minutes: 1 } as const;
+    const a1 = performAction(b, eat, noFood, STARTING_SKILLS, cfg1).state;
+    const a4 = performAction(b, eat, noFood, STARTING_SKILLS, cfg4).state;
+    expect(a4.satiety - 10).toBeGreaterThan((a1.satiety - 10) * 3.5);
+    expect(a4.energy_reserve).toBeGreaterThan(a1.energy_reserve);
+    const d1 = performAction(
+      b,
+      { type: "drink", hydration: 5, minutes: 1 },
+      noFood,
+      STARTING_SKILLS,
+      cfg1,
+    );
+    const d4 = performAction(
+      b,
+      { type: "drink", hydration: 5, minutes: 1 },
+      noFood,
+      STARTING_SKILLS,
+      cfg4,
+    );
+    expect(d4.state.hydration - 10).toBeGreaterThan((d1.state.hydration - 10) * 3.5);
+  });
+
+  test("rest, sleep pressure, health regen and illness recovery are 4x; drains are not scaled", () => {
+    const tired = { ...newBody({ seed: 1 }), stamina: 20, sleep_pressure: 0.8, health: 50 };
+    const r1 = advanceBody(tired, mild, { asleep: false, effort: 0 }, 60, cfg1).state;
+    const r4 = advanceBody(tired, mild, { asleep: false, effort: 0 }, 60, cfg4).state;
+    expect(r4.stamina - 20).toBeGreaterThan((r1.stamina - 20) * 3.5);
+    expect(r4.health - 50).toBeGreaterThan((r1.health - 50) * 3.5);
+    const f1 = advanceBody(newBody({ seed: 1 }), mild, awake, 120, cfg1).state;
+    const f4 = advanceBody(newBody({ seed: 1 }), mild, awake, 120, cfg4).state;
+    expect(f4.satiety).toBeCloseTo(f1.satiety, 6);
+    expect(f4.hydration).toBeCloseTo(f1.hydration, 6);
+  });
+
+  test("catch-up with 4x recovery still matches minute stepping (sleeping, recovering)", () => {
+    const b = {
+      ...newBody({ seed: 4 }),
+      stamina: 20,
+      sleep_pressure: 0.8,
+      health: 70,
+      core_temp: 35.6,
+    };
+    const act = { asleep: true, effort: 0 };
+    const fine = advanceBody(b, mild, act, 360, cfg4).state;
+    const coarse = catchUp(b, mild, act, 360, cfg4).state;
+    expect(coarse.stamina).toBeCloseTo(fine.stamina, 0);
+    expect(coarse.health).toBeCloseTo(fine.health, 0);
+    expect(coarse.core_temp).toBeCloseTo(fine.core_temp, 1);
   });
 });

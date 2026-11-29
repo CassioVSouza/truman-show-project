@@ -20,4 +20,4 @@ Read `README.md` first, then the numbered docs in `docs/`. `docs/DECISIONS.md` i
 Owner talks to `liaison`, who is also the orchestrator (start with `claude --agent liaison`). Liaison writes briefs and runs the specialists; specialists implement with tests; `qa-guardian` verifies before a phase is called done; `ops-budget` owns limits, CI and deploys. Do not claim built/tested without running it.
 
 ## Status
-Built and live: world, body, organism, tick pipeline, read-only API, 3D viewer, enrichment slices A and B (decisions 52-65). The first Resident is running. Next: verify slice B in live play, then slice C (animals, deeper reading, hidden habits) only with owner go-ahead. See `docs/DECISIONS.md` (latest: 65).
+Built and live: world, body, organism, tick pipeline, read-only API, 3D viewer, enrichment slices A, B and C (decisions 52-71), plus saved UI language and GitHub nav link. The first Resident is running. Next: watch slices B and C in live play (hunting, wolves, habits, deeper reading are unverified live), tune rates by config only. Further changes only with owner go-ahead. See `docs/DECISIONS.md` (latest: 71).
