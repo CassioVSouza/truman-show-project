@@ -8,6 +8,7 @@ import {
   ITEM_DEFS,
   type WorldConfig,
 } from "./config";
+import { pruneFauna } from "./animals";
 import { decayStructures, growPlots, structureShelter } from "./buildingState";
 import { CANOPY_KINDS } from "./expansion";
 import { extraNodesOf, migrateWorld, placeAt, placesOf } from "./extras";
@@ -97,7 +98,7 @@ export function walkMapOf(w: WorldState, cfg: WorldConfig = WORLD_CONFIG): World
  */
 export function advance(w: WorldState, toT: number, cfg: WorldConfig = WORLD_CONFIG): WorldState {
   if (toT <= w.t) return w;
-  let { nodes, fires, cabinIntegrity, structures, plots } = w;
+  let { nodes, fires, cabinIntegrity, structures, plots, fauna } = w;
   let cursor = w.t;
   while (cursor < toT) {
     const nextH = nextHourT(w, cursor);
@@ -113,6 +114,7 @@ export function advance(w: WorldState, toT: number, cfg: WorldConfig = WORLD_CON
       nodes = regrowStep(nodes, w, cursor, cfg);
       if (structures?.length) structures = decayStructures(structures, w, cursor, cfg);
       if (plots?.length) plots = growPlots(plots, w, cursor, cfg);
+      if (fauna?.taken.length) fauna = pruneFauna(fauna, cursor, cfg);
       const wx = weatherAt(w, cursor - 1, cfg);
       const s = cfg.shelter;
       cabinIntegrity = Math.max(
@@ -133,6 +135,7 @@ export function advance(w: WorldState, toT: number, cfg: WorldConfig = WORLD_CON
     cabinIntegrity,
     ...(structures ? { structures } : {}),
     ...(plots ? { plots } : {}),
+    ...(fauna ? { fauna } : {}),
   };
 }
 

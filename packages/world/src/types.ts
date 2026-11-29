@@ -70,6 +70,20 @@ export interface Plot {
   health: number; // 0..1, 0 is withered
 }
 
+/** An animal the Resident took (`kill`) or startled; short lived, see pruneFauna. */
+export interface Taken {
+  id: string; // Sighting id
+  species: string;
+  x: number;
+  z: number;
+  at: number; // t
+  until: number; // t when the sighting's block ends
+  kill: boolean;
+}
+export interface Fauna {
+  taken: Taken[];
+}
+
 export interface ResourceNode {
   id: string;
   kind: NodeKind;
@@ -107,6 +121,8 @@ export interface WorldState {
   /** Slice B. Absent before migration to expansion layer 2; migrateWorld sets both to []. */
   structures?: Structure[];
   plots?: Plot[];
+  /** Slice C. Absent before migration; migrateWorld sets `{ taken: [] }`. */
+  fauna?: Fauna;
 }
 
 export interface Pose extends Vec {

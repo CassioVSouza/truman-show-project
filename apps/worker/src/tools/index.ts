@@ -14,7 +14,7 @@ export interface ToolOutcome {
 
 export interface Tools {
   webSearch(query: string): Promise<ToolOutcome>;
-  readPage(url: string): Promise<ToolOutcome>;
+  readPage(url: string, from?: number): Promise<ToolOutcome>;
 }
 
 const NOTHING = "The terminal gives no answer.";
@@ -32,7 +32,7 @@ export {
   DEFAULT_MAX_REDIRECTS,
 } from "./fetch-guard";
 export type { GuardedFetchOptions, GuardedResponse, FetchGuardErrorCode } from "./fetch-guard";
-export { createWebTools, htmlToText } from "./web";
+export { createWebTools, htmlToText, extractLinks } from "./web";
 export type { WebToolsOptions } from "./web";
 
 /** Honest stub: no network, no content. */

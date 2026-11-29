@@ -12,7 +12,27 @@ import {
   type BodySignals,
   type Physiology,
 } from "@truman/organism";
+import { habitContext, habitUrge } from "@truman/organism";
 import type { MindState } from "./state";
+
+/** Coarse habit context: where it is and a 4-hour band of the day. No free text. */
+export function habitCtx(m: MindState): string {
+  return habitContext([m.station, Math.floor(((m.world.t / 60) % 24) / 4)]);
+}
+
+/** Coarse habit key: action type plus an enumerated target (station, item, source). Never free text. */
+export function habitKey(a: { type: string }): string {
+  const x = a as Record<string, unknown>;
+  const t =
+    a.type === "move_to"
+      ? x["station"]
+      : a.type === "eat"
+        ? x["item"]
+        : a.type === "drink"
+          ? x["source"]
+          : null;
+  return t ? `${a.type}:${String(t).toLowerCase()}` : a.type;
+}
 
 export interface Senses {
   /** Body sentences then urges, Resident-facing prose. Empty while asleep. */
@@ -62,9 +82,14 @@ export function senseNow(m: MindState): Senses {
     0.3,
     1,
   );
-  const perception = m.body.asleep ? [] : perceive(m.world, m.pos, { detail }).lines;
+  const urge =
+    m.body.asleep || !m.habits ? null : habitUrge(m.habits, habitCtx(m), m.world.t, m.seed);
+  const perception = [
+    ...(m.body.asleep ? [] : perceive(m.world, m.pos, { detail }).lines),
+    ...(m.noticed ?? []),
+  ];
   return {
-    sensations: [...s.sentences, ...s.urges],
+    sensations: [...s.sentences, ...s.urges, ...(urge ? [urge] : [])],
     perception,
     handsKnow: [...INNATE_KNOW_HOW, ...skillHints(m.skills), describeInventory(m.inventory)],
     physiology,

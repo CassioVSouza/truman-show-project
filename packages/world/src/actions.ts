@@ -25,6 +25,7 @@ import {
 } from "./map";
 import { clearWalkSegment, planWalk, planWalkNear, type WalkPlan } from "./path";
 import { nodeItem } from "./resources";
+import { hunt } from "./animalActions";
 import { harvestPlot, repairStructure } from "./buildingActions";
 import { rngFrom, strHash } from "./rng";
 import { hitsWalkObstacle, walkObstacles } from "./walkGeometry";
@@ -149,6 +150,8 @@ export function gather(
   if (mode === "gather") {
     const harvested = harvestPlot(w, a, target, minutes, cfg);
     if (harvested) return harvested;
+    const hunted = hunt(w, a, target, minutes, cfg);
+    if (hunted) return hunted;
   }
   let kinds = kindsFor(target);
   if (mode === "chop") kinds = ["tree"];

@@ -57,6 +57,8 @@ export const EN = {
   whatsNew: "What's new",
   whatsNewIntro: "Here is what changed since your last visit.",
   whatsNewGotIt: "Got it",
+  repoLink: "GitHub",
+  repoLinkTitle: "Open the project on GitHub (new tab)",
   recentHide: "Hide recent",
   thoughtInspectHint: "Click to inspect causal context",
   mobileVitalsHandle: "Vitals & Body",

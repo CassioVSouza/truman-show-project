@@ -5,6 +5,9 @@ import { guardedFetch, FetchGuardError } from "./fetch-guard";
 import type { ToolOutcome, Tools } from "./index";
 
 const MAX_OUTPUT_CHARS = 8_000;
+// Deeper reading (decision 66): a page is shown in windows; the Resident continues with `from` and may follow links.
+const WINDOW_CHARS = 6_400;
+const MAX_LINKS = 20;
 const NOTHING = "The terminal gives no answer.";
 
 export interface WebToolsOptions {
@@ -55,6 +58,38 @@ export function htmlToText(html: string): string {
     .replace(/[ \t\r\f\v]+/g, " ")
     .replace(/\n\s*\n+/g, "\n")
     .trim();
+}
+
+/** Extracts absolute http(s) links (anchor text + address) from HTML. No filtering by topic or site. */
+export function extractLinks(
+  html: string,
+  baseUrl: string,
+  max = MAX_LINKS,
+): Array<{ text: string; url: string }> {
+  const out: Array<{ text: string; url: string }> = [];
+  const seen = new Set<string>();
+  const re = /<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) && out.length < max) {
+    const href = (m[1] ?? m[2] ?? "").trim().replace(/&amp;/gi, "&");
+    if (!href || href.startsWith("#")) continue;
+    let u: URL;
+    try {
+      u = new URL(href, baseUrl);
+    } catch {
+      continue;
+    }
+    if (u.protocol !== "https:" && u.protocol !== "http:") continue;
+    u.hash = "";
+    const url = u.toString();
+    if (url.length > 500 || seen.has(url)) continue;
+    seen.add(url);
+    const text = htmlToText(m[3] ?? "")
+      .replace(/\s+/g, " ")
+      .slice(0, 100);
+    out.push({ text, url });
+  }
+  return out;
 }
 
 export function createWebTools(opts: WebToolsOptions = {}): Tools {
@@ -200,7 +235,7 @@ export function createWebTools(opts: WebToolsOptions = {}): Tools {
       return searchWikipedia(q);
     },
 
-    async readPage(url: string): Promise<ToolOutcome> {
+    async readPage(url: string, from?: number): Promise<ToolOutcome> {
       try {
         const res = await guardedFetch(url, {
           method: "GET",
@@ -223,13 +258,25 @@ export function createWebTools(opts: WebToolsOptions = {}): Tools {
           };
         }
         const media = res.contentType.split(";")[0]!.trim().toLowerCase();
-        const plain =
-          media === "text/html" || media === "application/xhtml+xml"
-            ? htmlToText(res.text)
-            : res.text.trim();
+        const isHtml = media === "text/html" || media === "application/xhtml+xml";
+        const plain = isHtml ? htmlToText(res.text) : res.text.trim();
+        const start = Math.max(0, Math.min(Math.floor(from ?? 0), plain.length));
+        const end = Math.min(plain.length, start + WINDOW_CHARS);
+        let shown = plain.slice(start, end);
+        if (!shown) shown = start > 0 ? "(nothing more on this page)" : "(empty page)";
+        let text = shown;
+        if (end < plain.length) {
+          text += `\n[The page goes on: ${plain.length - end} more characters. To continue, read this address again with from=${end}.]`;
+        }
+        if (isHtml) {
+          const links = extractLinks(res.text, res.url);
+          if (links.length > 0) {
+            text += `\nLinks on this page:\n${links.map((l) => `- ${l.text ? `${l.text} ` : ""}(${l.url})`).join("\n")}`;
+          }
+        }
         return {
           ok: true,
-          text: scrub(plain || "(empty page)").slice(0, MAX_OUTPUT_CHARS),
+          text: scrub(text).slice(0, MAX_OUTPUT_CHARS),
           source_url: res.url,
           bytes: res.bytes,
           status: res.status,

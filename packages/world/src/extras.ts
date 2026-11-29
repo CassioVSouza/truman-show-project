@@ -183,8 +183,13 @@ export function migrateWorld(w: WorldState, cfg: WorldConfig = WORLD_CONFIG): Wo
   return addBuilding({ ...w, nodes: [...w.nodes, ...added], ext: { layer: to } });
 }
 
-/** Slice B (decision 60): worlds saved before it get empty structures and plots, once. */
+/** Slice B (decision 60) and C (decision 66): worlds saved before them get empty structures, plots and fauna records, once. */
 function addBuilding(w: WorldState): WorldState {
-  if (w.structures && w.plots) return w;
-  return { ...w, structures: w.structures ?? [], plots: w.plots ?? [] };
+  if (w.structures && w.plots && w.fauna) return w;
+  return {
+    ...w,
+    structures: w.structures ?? [],
+    plots: w.plots ?? [],
+    fauna: w.fauna ?? { taken: [] },
+  };
 }

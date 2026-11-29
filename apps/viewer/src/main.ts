@@ -22,6 +22,7 @@ import {
   type LivePlayback,
 } from "./state/livePlayback";
 import { mergeEntries, selectHighlights } from "./state/highlights";
+import { loadLang, saveLang } from "./state/langPref";
 import { hasUnseenPatchNotes, markPatchNotesSeen, PATCH_NOTES } from "./state/patchNotes";
 import { highlightLine } from "./ui/highlightText";
 import { clear, el, formatDateTime, formatTime } from "./ui/dom";
@@ -47,9 +48,11 @@ type Section = "life" | "lab";
 const HIGHLIGHTS_REFRESH_MS = 90_000;
 const HIGHLIGHTS_FETCH_LIMIT = 100;
 
+const REPO_URL = "https://github.com/CassioVSouza/truman-show-project";
+
 class ViewerApp {
   private readonly api = createViewerApiClient();
-  private lang: UiLang = "en";
+  private lang: UiLang = loadLang(this.storage());
   private section: Section = "life";
   private lifeTab: LifeTab = "live";
   private labTab: LabTab = "organism";
@@ -679,6 +682,17 @@ class ViewerApp {
           t(this.lang, "whatsNew"),
         ),
         cinemaBtn,
+        el(
+          "a",
+          {
+            class: "pill-btn repo-link",
+            href: REPO_URL,
+            target: "_blank",
+            rel: "noopener noreferrer",
+            title: t(this.lang, "repoLinkTitle"),
+          },
+          t(this.lang, "repoLink"),
+        ),
         el(
           "div",
           { class: "lang-switch" },
@@ -1354,6 +1368,7 @@ class ViewerApp {
 
   private setLang(lang: UiLang): void {
     this.lang = lang;
+    saveLang(this.storage(), lang);
     this.renderedStatusChips = "";
     this.renderChrome();
     this.renderHighlights();

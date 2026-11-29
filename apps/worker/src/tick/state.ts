@@ -16,7 +16,16 @@ import { newBody, STARTING_SKILLS, type BodyState, type Skills } from "@truman/b
 import { newOrganism, type OrganismRun, type Physiology } from "@truman/organism";
 import { DEFAULT_TIME_SCALE } from "../governor";
 import type { MemoryItem } from "../memory";
+import { migrateHabits, newHabitState, type HabitState } from "@truman/organism";
 import type { NoteItem } from "../memory/notes";
+
+export interface AnimalEvent {
+  t: number;
+  wound_id: number;
+  type: string;
+  location: string;
+  text: string;
+}
 
 export interface HistoryItem {
   seq: number;
@@ -65,6 +74,12 @@ export interface MindState {
   /** Mind slice B: its own notes, drawn maps and unsent writing (append-only; absent on older blobs). */
   notes?: NoteItem[];
   next_note_id?: number;
+  /** Decision 66: hidden habits (saved-state blob; never in prompts except one vague urge sentence, never in API/viewer). */
+  habits?: HabitState;
+  /** Decision 66: animal-hazard sentences not yet shown to the Resident (plain perception, shown once). */
+  noticed?: string[];
+  /** Decision 66: injuries from animals not yet written to the log and events (drained by the pipeline). */
+  animal_events?: AnimalEvent[];
   /** Last tool result, untrusted. Shown once, then cleared. */
   last_result: string | null;
   action_seq: number;
@@ -112,6 +127,7 @@ export function genesis(seed: number, bornMs: number, timeScale = DEFAULT_TIME_S
     next_memory_id: 1,
     notes: [],
     next_note_id: 1,
+    habits: newHabitState(),
     last_result: null,
     action_seq: 0,
     pending: null,
@@ -134,6 +150,7 @@ export function readMind(kv: Record<string, unknown>): MindState | null {
     world: migrateWorld(m.world), // decision 53: idempotent expansion layer; `v` unchanged
     memories: Array.isArray(m.memories) ? m.memories : [],
     notes: Array.isArray(m.notes) ? m.notes : [],
+    habits: migrateHabits(m.habits),
     next_note_id: typeof m.next_note_id === "number" && m.next_note_id >= 1 ? m.next_note_id : 1,
     next_memory_id:
       typeof m.next_memory_id === "number" && m.next_memory_id >= 1 ? m.next_memory_id : 1,

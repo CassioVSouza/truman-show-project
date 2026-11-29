@@ -23,6 +23,32 @@ export interface PatchNoteEntry {
 /** Newest first. Add new entries at the top. */
 export const PATCH_NOTES: readonly PatchNoteEntry[] = [
   {
+    id: "2026-11-29-a",
+    date: "2026-11-29",
+    title: {
+      en: "More life in the world, and small site improvements",
+      "pt-BR": "Mais vida no mundo e pequenas melhorias no site",
+    },
+    items: [
+      {
+        en: "There is more life in the world now.",
+        "pt-BR": "Há mais vida no mundo agora.",
+      },
+      {
+        en: "The Resident can now read further into pages it opens.",
+        "pt-BR": "O Residente agora pode ler mais a fundo as páginas que abre.",
+      },
+      {
+        en: "The site now remembers your language (EN or PT-BR) for your next visit.",
+        "pt-BR": "O site agora lembra o seu idioma (EN ou PT-BR) na próxima visita.",
+      },
+      {
+        en: "A GitHub link in the top bar opens the project in a new tab.",
+        "pt-BR": "Um link do GitHub na barra superior abre o projeto em uma nova aba.",
+      },
+    ],
+  },
+  {
     id: "2026-11-28-b",
     date: "2026-11-28",
     title: {
