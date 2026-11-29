@@ -31,6 +31,10 @@ export {
 } from "./buildingActions";
 export { generateExtras, placesOf, placeAt, extraNodesOf, migrateWorld } from "./extras";
 export type { Extras } from "./extras";
+export { ANIMALS, SPECIES_IDS, animalsNear, animalHazard, matchSpecies, speciesDef, pruneFauna, faunaOf } from "./animals";
+export type { Sighting, AnimalHazard } from "./animals";
+export type { SpeciesDef } from "./animalDefs";
+export { hunt } from "./animalActions";
 export { hash32, rand01, rngFrom, strHash } from "./rng";
 export {
   abundanceRamp,

@@ -39,7 +39,8 @@ const MENU: Record<ActionName, string> = {
   write_journal: 'write_journal: write in your journal. {"type":"write_journal","text":"<words>"}',
   rest: 'rest: lie down and rest or sleep for some hours (a whole number, one to eight). {"type":"rest","hours":<n>}',
   web_search: 'web_search: search through the terminal. {"type":"web_search","query":"<words>"}',
-  read_page: 'read_page: read a page through the terminal. {"type":"read_page","url":"<address>"}',
+  read_page:
+    'read_page: read a page through the terminal; a long page shows a part, and "from" continues further in. {"type":"read_page","url":"<address>","from":<optional place to continue from>}',
   eat: 'eat: eat something you carry. {"type":"eat","item":"<what>"}',
   drink:
     'drink: drink from the jar or from water nearby. {"type":"drink","source":"<jar, spring, river, pool or rain>"}',

@@ -59,6 +59,8 @@ export const PT_BR: Record<I18nKey, string> = {
   whatsNew: "Novidades",
   whatsNewIntro: "Veja o que mudou desde a sua última visita.",
   whatsNewGotIt: "Entendi",
+  repoLink: "GitHub",
+  repoLinkTitle: "Abrir o projeto no GitHub (nova aba)",
   recentHide: "Ocultar recente",
   thoughtInspectHint: "Clique para ver o contexto causal",
   mobileVitalsHandle: "Sinais & Corpo",

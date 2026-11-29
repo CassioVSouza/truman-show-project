@@ -52,7 +52,9 @@ import {
 } from "../snapshot";
 import { nextDecisionTime, nextTickTime } from "../snapshot/timing";
 import type { TickLog, TickRows } from "./ports";
-import { cognition, organismStep, physiologyNow, senseNow } from "./senses";
+import { drainAnimalEvents } from "./animals";
+import { cognition, habitCtx, habitKey, organismStep, physiologyNow, senseNow } from "./senses";
+import { newHabitState, observeAction } from "@truman/organism";
 import {
   HISTORY_CAP,
   LESSON_CAP,
@@ -361,7 +363,7 @@ async function inner(
     const r = idleFor(mind, gap, plan.mode === "idle");
     for (const event of fireAdvanceEvents(mind, mind.world, r.mind.world.t))
       sink.event({ v: 1, actor: "world", ...event });
-    mind = organismStep(r.mind, r.mind.world.t - t0);
+    mind = drainAnimalEvents(organismStep(r.mind, r.mind.world.t - t0), log, sink);
     note(r.wake);
   }
   const displayStart = mind;
@@ -427,6 +429,7 @@ async function inner(
       lastResult: mind.last_result,
       availableActions: menuLines(available),
     });
+    if (mind.noticed?.length) mind = { ...mind, noticed: [] }; // shown once
     let decided: z.infer<typeof DecideOutput> | null = null;
     let failure: string | null = null;
     try {
@@ -592,13 +595,24 @@ async function inner(
       });
 
       const menu = new Set<string>(available as ActionName[]);
+      const habitCtxBefore = habitCtx(mind);
       const ex = await executeAction(mind, action, tools, {
         search: plan.allowSearch,
         fetch: plan.allowFetch,
         menu,
       });
-      mind = ex.mind;
+      mind = drainAnimalEvents(ex.mind, log, sink);
       const out = ex.out;
+      if (out.ok)
+        mind = {
+          ...mind,
+          habits: observeAction(
+            mind.habits ?? newHabitState(),
+            habitKey(action),
+            habitCtxBefore,
+            mind.world.t,
+          ),
+        };
       note(out.wake);
       if (out.tool) {
         const name = out.tool.name;
@@ -624,6 +638,7 @@ async function inner(
             tool: name,
             query: name === "web_search" ? scrub(out.tool.input).slice(0, 500) : undefined,
             url: name === "read_page" ? scrub(out.tool.input).slice(0, 500) : undefined,
+            from: action.type === "read_page" && action.from ? action.from : undefined,
             ok: out.tool.outcome.ok,
             status: out.tool.outcome.status ?? null,
             results: (out.tool.outcome.results ?? []).slice(0, 10).map((r) => ({
@@ -826,7 +841,9 @@ async function inner(
         const summary =
           action.type === "web_search"
             ? `I searched for "${action.query}". ${action.intent}`
-            : `I read a page. ${action.intent}`;
+            : action.type === "read_page" && action.from
+              ? `I read further into a page. ${action.intent}`
+              : `I read a page. ${action.intent}`;
         encodeMemory("discovery", summary, Math.min(0.95, 0.65 + 0.3 * ap.appraisal.novelty), {
           source_url:
             out.tool.outcome.source_url ?? (action.type === "read_page" ? action.url : null),

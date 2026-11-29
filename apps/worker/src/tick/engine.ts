@@ -50,6 +50,7 @@ import { renderReflexEvents, type RoutineEvent } from "@truman/organism";
 import type { Tools, ToolOutcome } from "../tools";
 import { changedFires, fireAdvanceEvents } from "./fire-events";
 import { isoAt, type MindState } from "./state";
+import { animalStep, applyWound, woundFromFacts } from "./animals";
 
 type ActionT = z.infer<typeof Action>;
 
@@ -144,8 +145,13 @@ export function idleFor(
     }
     // Keep the minimum step within the remaining catch-up so it cannot leave the world ahead of the tick.
     const to = Math.max(body.t, from + Math.min(left, 1e-3));
+    // Animals over the span, from the world as it stood at `from` (decision 66). Asleep when the body slept.
+    const hz = animalStep({ ...mind, body }, mind.world, from, to, body.asleep === true, true);
+    body = hz.mind.body;
+    reflex.push(...hz.events);
+    wake.push(...hz.wake);
     const world = advance(mind.world, to);
-    mind = { ...mind, body, world, inventory: advanceInventory(mind.inventory, world, from, to) };
+    mind = { ...hz.mind, body, world, inventory: advanceInventory(mind.inventory, world, from, to) };
     left -= to - from;
   }
   return { mind, reflex, wake };
@@ -178,7 +184,11 @@ function fromWorld(r: WorldResult, kind: string, ok: RoutineEvent): Plan {
   if (!r.ok)
     return {
       r,
-      body: { type: "rest", minutes: mins },
+      // a hunt that came to nothing still cost effort and taught something (decision 66)
+      body:
+        typeof f["hunted"] === "string"
+          ? { type: "work", kind: "hunt", minutes: mins, effort: 1.8, skill: "hunting" }
+          : { type: "rest", minutes: mins },
       text: r.text,
       minutes: mins,
       ok: false,
@@ -442,7 +452,7 @@ export async function executeAction(
     else {
       const outcome = await (action.type === "web_search"
         ? tools.webSearch(input)
-        : tools.readPage(input));
+        : tools.readPage(input, action.type === "read_page" ? action.from : undefined));
       tool = { name: action.type, input, outcome };
       lastResult = outcome.text;
       p = {
@@ -454,11 +464,20 @@ export async function executeAction(
     }
   }
 
-  const w0 = p.r && p.r.ok ? p.r.world : m.world;
+  // a hunt that missed still changed the world (the animal was disturbed) and moved the Resident
+  const hunted = !!p.r && typeof p.r.facts["hunted"] === "string";
+  const w0 = p.r && (p.r.ok || hunted) ? p.r.world : m.world;
   const walk = p.r?.walk;
   const a1 = p.r?.actor ?? actor;
   const env = bodyEnvironmentFromWorld(environmentAt(w0, a1.pos));
-  const res = performAction(m.body, p.body, env, a1.skills);
+  // hunt facts (wound_type/location/severity) become a Wound through the body's own path
+  const huntWound = p.r ? woundFromFacts(p.r.facts) : null;
+  const hw = huntWound ? applyWound(m.body, huntWound) : null;
+  const res = performAction(hw ? hw.body : m.body, p.body, env, a1.skills);
+  if (hw) {
+    res.events.unshift(...hw.events);
+    res.wake.push(...hw.wake);
+  }
   const world = advance(w0, Math.max(res.state.t, w0.t));
   let body = res.state;
   const inv = advanceInventory(a1.inventory, world, w0.t, world.t);
@@ -495,12 +514,27 @@ export async function executeAction(
       : undefined,
   };
   mind = { ...mind, station: nearStation(mind, mind.pos) };
+  // wounds from the hunt itself are logged like any other injury
+  if (hw && huntWound)
+    mind = {
+      ...mind,
+      animal_events: [
+        ...(mind.animal_events ?? []),
+        { t: t0, wound_id: hw.id, type: huntWound.type, location: huntWound.location, text: "" },
+      ],
+    };
+  // animals over the time this action took (decision 66); their sentences join the result text
+  const hz = animalStep(mind, w0, t0, world.t, p.body.type === "sleep", false);
+  mind = hz.mind;
+  res.events.push(...hz.events);
+  res.wake.push(...hz.wake);
   if (action.type === "move_to" && p.ok) mind = { ...mind, station: action.station };
 
   // body sensations of reflexes/sudden events, in body language only
   const reflexLines = renderReflexEvents(res.events, mind.organism.temperament, world.t);
   const woke = p.body.type === "sleep" && res.interrupted && wakeReason(body) !== null;
   let text = p.text;
+  if (hz.texts.length) text += ` ${hz.texts.join(" ")}`;
   if (p.body.type === "sleep") text += woke ? " You wake before you meant to." : " You wake.";
   if (reflexLines.length) text += ` ${reflexLines.join(" ")}`;
   if (!body.alive) text += " Everything goes dark.";

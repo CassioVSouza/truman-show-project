@@ -1,6 +1,7 @@
 // All tunable numbers of the world live here. Tune rates; never inject story.
 import type { NodeKind, Season, WeatherKind } from "./types";
 import { BUILDING } from "./building";
+import { ANIMALS, FAUNA_ITEM_DEFS } from "./animalDefs";
 import {
   EXPANSION,
   EXT_ITEM_DEFS,
@@ -272,6 +273,7 @@ export const WORLD_CONFIG = {
   occupancy: { cell: 2, half: 40 },
   expansion: EXPANSION, // decision 53
   building: BUILDING, // decision 60 (slice B)
+  animals: ANIMALS, // decision 66 (slice C)
 };
 
 export type WorldConfig = typeof WORLD_CONFIG;
@@ -385,6 +387,7 @@ const FOOD = (
 
 export const ITEM_DEFS: Record<string, ItemDef> = {
   ...EXT_ITEM_DEFS,
+  ...FAUNA_ITEM_DEFS,
   dried_food: FOOD(
     "portion of dried food",
     "portions of dried food",

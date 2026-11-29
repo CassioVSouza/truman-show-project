@@ -226,6 +226,12 @@ kbd {
   gap: 0.3rem;
 }
 
+.repo-link {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+
 .lang-switch {
   display: inline-flex;
   gap: 0.25rem;

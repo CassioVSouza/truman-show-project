@@ -29,7 +29,13 @@ export const Action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("think"), ...base }),
   z.object({ type: z.literal("move_to"), station: Station, ...base }),
   z.object({ type: z.literal("web_search"), query: z.string().min(2).max(200), ...base }),
-  z.object({ type: z.literal("read_page"), url: z.string().url().max(500), ...base }),
+  z.object({
+    type: z.literal("read_page"),
+    url: z.string().url().max(500),
+    // optional place to continue reading from (deeper reading, decision 66); the same page is fetched again
+    from: z.number().int().min(0).max(4_000_000).optional(),
+    ...base,
+  }),
   z.object({ type: z.literal("write_journal"), text: z.string().min(1).max(2000), ...base }),
   z.object({ type: z.literal("rest"), hours: z.number().int().min(1).max(8), ...base }),
   z.object({ type: z.literal("look_at"), target: z.string().max(80), ...base }),

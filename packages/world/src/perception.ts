@@ -5,6 +5,7 @@ import { fireState } from "./fire";
 import { dist, insideCabin, nearestOnPolyline } from "./map";
 import { environmentAt, mapOf } from "./world";
 import { placeAt, placesOf } from "./extras";
+import { animalsNear, speciesDef } from "./animals";
 import { plotStage, plotsOf, structuresOf } from "./buildingState";
 import type { NodeKind } from "./types";
 import {
@@ -112,6 +113,13 @@ export function perceive(
   const burning = w.fires.filter((f) => fireState(f, w.t, cfg) !== "out");
   const places = placesOf(w, cfg);
 
+  // animals within hearing; those past sight (or out of the cone) are only heard
+  // each species is looked up out to the larger of sight and its own hearing radius (cheap: few cells)
+  const nearAnimals = inside
+    ? []
+    : Object.entries(cfg.animals.species).flatMap(([sid, d]) =>
+        animalsNear(w, pose, Math.max(range, d.hearRadius ?? 0), w.t, cfg, [sid]),
+      );
   const raw: { label: string; many: string; at: Vec; edgeDist?: number }[] = [];
   if (inside) {
     for (const [id, thing] of Object.entries(STATION_THING)) {
@@ -157,6 +165,10 @@ export function perceive(
     for (const pt of plotsOf(w)) {
       const look = cfg.building.crops[pt.crop]?.look;
       if (look) raw.push({ label: look[plotStage(pt)], many: look.many, at: pt });
+    }
+    for (const s of nearAnimals) {
+      const def = speciesDef(s.species);
+      if (def && dist(pose, s) <= range) raw.push({ label: def.one, many: def.many, at: s });
     }
     raw.push({ label: SPRING_WORDS, many: SPRING_WORDS, at: map.spring });
     raw.push({
@@ -218,6 +230,16 @@ export function perceive(
   }
   const lines: string[] = [];
   const ambient = ambientLines(w, env, inside, cfg);
+  if (!inside) {
+    const heard = new Set<string>();
+    for (const s of nearAnimals) {
+      const def = speciesDef(s.species);
+      const d = dist(pose, s);
+      const sawIt = seen.some((q) => q.x === s.x && q.z === s.z);
+      if (def?.sound && !sawIt && d <= (def.hearRadius ?? 0)) heard.add(def.sound);
+    }
+    ambient.push(...[...heard].slice(0, cfg.animals.maxHeardLines));
+  }
   const place = placeLines(w, pose, env.shelter, burning, cfg);
   // indoors the room comes first, the outdoors only as seen or heard from inside
   if (inside) lines.push(...place, ...objLines.slice(0, maxLines), ...ambient);

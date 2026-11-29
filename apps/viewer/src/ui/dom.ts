@@ -21,6 +21,9 @@ export interface Attrs {
   src?: string;
   alt?: string;
   loading?: string;
+  href?: string;
+  target?: string;
+  rel?: string;
   style?: string;
   dataset?: Record<string, string>;
   onClick?: (e: MouseEvent) => void;
@@ -46,6 +49,9 @@ export function el<K extends keyof HTMLElementTagNameMap>(
     }
     if (attrs.src !== undefined) node.setAttribute("src", attrs.src);
     if (attrs.alt !== undefined) node.setAttribute("alt", attrs.alt);
+    if (attrs.href !== undefined) node.setAttribute("href", attrs.href);
+    if (attrs.target !== undefined) node.setAttribute("target", attrs.target);
+    if (attrs.rel !== undefined) node.setAttribute("rel", attrs.rel);
     if (attrs.loading !== undefined) node.setAttribute("loading", attrs.loading);
     if (attrs.style) node.setAttribute("style", attrs.style);
     if (attrs.type) node.setAttribute("type", attrs.type);

@@ -7,3 +7,4 @@ export * from "./physiology";
 export * from "./sensation";
 export * from "./atlas"; // Lab/spectators only
 export * from "./leak";
+export * from "./habits";
