@@ -13,6 +13,7 @@ export const STARTING_SKILLS: Skills = {
   fishing: 0,
   crafting: 0,
   gardening: 0,
+  hunting: 0,
 };
 
 export const SKILL_LEARN_RATE = 6; // points per full-quality practice unit at level 0
@@ -50,6 +51,7 @@ const SKILL_PHRASE: Record<string, string> = {
   fishing: "catching fish",
   crafting: "making things",
   gardening: "coaxing plants up from the soil",
+  hunting: "tracking and taking wild animals",
 };
 
 /** Short qualitative hints for [WHAT YOUR HANDS KNOW]: words only, no numbers. */

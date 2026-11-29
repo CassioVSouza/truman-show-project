@@ -268,7 +268,7 @@ class ViewerApp {
   private startViewerBeat(): void {
     this.viewersEl.hidden = true;
     if (!this.api.apiBase) return; // demo mode: no count
-    let store: Storage | null = null;
+    let store: Storage | null;
     try {
       store = window.localStorage;
     } catch {
@@ -553,7 +553,7 @@ class ViewerApp {
               this.status?.next_tick_at,
               this.replaySnapshots[0]?.generated_at,
             );
-        const { startMs, endMs } = this.timelineBounds;
+        const { startMs } = this.timelineBounds;
         const localTime = performance.now();
         this.livePlayback = isDemo
           ? null

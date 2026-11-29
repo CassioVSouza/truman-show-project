@@ -122,6 +122,27 @@ BEGIN
   PERFORM pg_temp.assert(admin_new_life('nl', now(), mind2, '{"alive":true}') = 'not_dead', 'new resident is alive: refused');
   UPDATE resident SET status = 'dead' WHERE id = 1;
   PERFORM pg_temp.assert(admin_new_life('nl', now(), mind2, '{"alive":true}') = 'already_used', 'second new life refused');
+  -- decision 79 / migration 0012: past-life rows stay hidden, translation batch and tools list are scoped
+  PERFORM pg_temp.assert(admin_hide((SELECT min(id) FROM log_entries), false) = false, 'unhide of a past-life row refused');
+  PERFORM pg_temp.assert((SELECT hidden FROM log_entries WHERE id = (SELECT min(id) FROM log_entries)), 'past-life row still hidden after refused unhide');
+  PERFORM pg_temp.assert(admin_hide((SELECT min(id) FROM log_entries), true) = true, 'hide of a past-life row still allowed');
+  PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM jsonb_array_elements(translation_untranslated(20, 'pt')) x WHERE x->>'text' IN ('old thought', 'old memory')), 'translation batch skips old life');
+  PERFORM pg_temp.assert(EXISTS (SELECT 1 FROM log_entries WHERE id > (SELECT last_log_id FROM past_lives WHERE life = 1)), 'new-life rows exist');
+  DECLARE nid bigint; BEGIN
+    INSERT INTO log_entries (kind, category, text) VALUES ('thought', 'life', 'new thought') RETURNING id INTO nid;
+    PERFORM pg_temp.assert(EXISTS (SELECT 1 FROM jsonb_array_elements(translation_untranslated(20, 'pt')) x WHERE (x->>'id')::bigint = nid), 'translation batch picks new life');
+    PERFORM pg_temp.assert(admin_hide(nid, true) AND admin_hide(nid, false) AND NOT (SELECT hidden FROM log_entries WHERE id = nid), 'current-life hide/unhide works');
+  END;
+  -- tools list honours hide flags (twin = same tick and tool)
+  DECLARE tk bigint := 987654; lid bigint; BEGIN
+    INSERT INTO tool_calls (tick_id, tool, input, status, ok) VALUES (tk, 'web_search', '{}', 200, true);
+    INSERT INTO log_entries (tick_id, kind, category, text, data) VALUES (tk, 'tool_call', 'life', 'q', '{"tool":"web_search"}') RETURNING id INTO lid;
+    PERFORM pg_temp.assert(EXISTS (SELECT 1 FROM jsonb_array_elements(api_list('tools')) x WHERE x->>'tick_id' = tk::text), 'tools list shows visible call');
+    PERFORM admin_hide(lid, true);
+    PERFORM pg_temp.assert(NOT EXISTS (SELECT 1 FROM jsonb_array_elements(api_list('tools')) x WHERE x->>'tick_id' = tk::text), 'tools list hides hidden call');
+    PERFORM admin_hide(lid, false);
+    PERFORM pg_temp.assert(EXISTS (SELECT 1 FROM jsonb_array_elements(api_list('tools')) x WHERE x->>'tick_id' = tk::text), 'tools list shows again after unhide');
+  END;
   BEGIN
     UPDATE resident SET status = 'running' WHERE id = 1;
     RAISE EXCEPTION 'revive must fail';

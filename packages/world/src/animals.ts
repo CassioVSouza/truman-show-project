@@ -169,7 +169,8 @@ export interface AnimalHazard {
 }
 
 /**
- * Hazard from animals over [fromT, toT) for someone at `pos`. Pure and deterministic; the caller
+ * Hazard from animals over [fromT, toT) for someone at `pos`, or at `pos(t)` when the position
+ * changes over the span (a walk); each bite moment uses the position valid at that moment. Pure and deterministic; the caller
  * (organism tick) applies the wound through its existing injury mechanics and shows `text`.
  * Works hour block by hour block, so a long gap equals stepping. `asleep`, `indoors` and
  * `shelterQuality` come from the caller. Protection comes only from real things: a burning fire,
@@ -177,7 +178,7 @@ export interface AnimalHazard {
  */
 export function animalHazard(
   w: WorldState,
-  pos: Vec,
+  pos: Vec | ((t: number) => Vec),
   fromT: number,
   toT: number,
   ctx: { asleep?: boolean; indoors?: boolean; shelterQuality?: number } = {},
@@ -198,10 +199,11 @@ export function animalHazard(
       // (block, species), kept only if the timestamp lies in [fromT, toT). Slicing cannot change it.
       const t = bs + Math.floor(rand01(w.seed, STREAM + 6, sIdx, b) * a.blockMinutes);
       if (t < fromT || t >= toT) continue;
-      const near = animalsNear(w, pos, hz.radius, bs + 1, cfg, [sid]);
+      const at = typeof pos === "function" ? pos(t) : pos;
+      const near = animalsNear(w, at, hz.radius, bs + 1, cfg, [sid]);
       if (near.length === 0) continue;
       const lit = w.fires.some(
-        (f) => fireState(f, t, cfg) !== "out" && dist(f, pos) <= cfg.perception.fireLightRadius,
+        (f) => fireState(f, t, cfg) !== "out" && dist(f, at) <= cfg.perception.fireLightRadius,
       );
       let chance = hz.perHour * (ctx.asleep ? hz.asleepFactor : 1);
       if (lit) chance *= hz.fireFactor;

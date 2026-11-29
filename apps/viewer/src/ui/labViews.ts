@@ -17,16 +17,6 @@ function str(v: unknown): string {
   return "";
 }
 
-function kvRow(label: string, value: string): HTMLElement | null {
-  if (!value.trim()) return null;
-  return el(
-    "div",
-    { class: "entry-kv" },
-    el("span", { class: "entry-kv-label" }, label),
-    el("span", { class: "entry-kv-val" }, value),
-  );
-}
-
 function kvGroup(rows: Array<HTMLElement | null>): HTMLElement | null {
   const valid = rows.filter((r): r is HTMLElement => r !== null);
   if (valid.length === 0) return null;

@@ -359,6 +359,17 @@ describe("gardening skill", () => {
   });
 });
 
+describe("hunting skill hint", () => {
+  test("has a plain hint, starts at 0, and old saves default to 0", () => {
+    expect(STARTING_SKILLS.hunting).toBe(0);
+    const old: Record<string, number> = { ...STARTING_SKILLS };
+    delete old.hunting;
+    const hints = skillHints(old).join(" ");
+    expect(hints).toContain("clumsy and unsure at tracking and taking wild animals");
+    expect(hints).not.toMatch(/\d|skill|level|bar/i);
+  });
+});
+
 describe("decision 73: recoveryScale multiplies recovery only", () => {
   const cfg1 = makeBodyConfig({ recoveryScale: 1 });
   const cfg4 = makeBodyConfig({ recoveryScale: 4 });

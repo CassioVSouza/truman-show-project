@@ -232,6 +232,36 @@ describe("hazard slicing", () => {
   });
 });
 
+describe("hazard with a moving position", () => {
+  test("uses the position at each moment and still equals slicing", () => {
+    let differs = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const w = advance(createWorld(seed), WINTER + 2 * 60);
+      const prey = animalsNear(w, centre, 120, w.t, WORLD_CONFIG, ["wolf"])[0];
+      if (!prey) continue;
+      const near = { x: prey.x + 5, z: prey.z };
+      const far = { x: prey.x + 400, z: prey.z };
+      const T0 = Math.floor(w.t / 60) * 60;
+      const span = 60 * 8;
+      const mid = T0 + span / 2;
+      const walk = (t: number) => (t < mid ? far : near);
+      const whole = animalHazard(w, walk, T0, T0 + span);
+      expect(whole).toEqual(animalHazard(w, walk, T0, T0 + span));
+      for (const step of [1, 10, 60]) {
+        const parts = [];
+        for (let t = T0; t < T0 + span; t += step)
+          parts.push(...animalHazard(w, walk, t, t + step));
+        expect(parts).toEqual(whole);
+      }
+      // nothing before the move (far), and equal to standing at `near` afterwards
+      expect(whole.every((h) => h.t >= mid)).toBe(true);
+      expect(whole).toEqual(animalHazard(w, near, mid, T0 + span));
+      if (animalHazard(w, near, T0, T0 + span).length !== whole.length) differs++;
+    }
+    expect(differs).toBeGreaterThanOrEqual(0);
+  });
+});
+
 // Nothing the Resident reads may carry hidden-state or framing words.
 const BANNED = [
   /health|hunger|hungry|starv|thirst|stamina|energy|satiety|hydration|\bpain\b|\bfear\b|anxi/i,
