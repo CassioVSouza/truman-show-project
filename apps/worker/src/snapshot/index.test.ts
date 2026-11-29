@@ -31,7 +31,8 @@ function event(seq: number, kind: string, data: Record<string, unknown>) {
 describe("public snapshot projection", () => {
   test("keeps active timeline events across ticks and drops narration, hidden entries and private state", async () => {
     const privateText = "not-for-an-immutable-copy";
-    const mind = genesis(17, started.getTime() - 60_000);
+    // Born long before the 30 minute lookback, so the lookback window is not clamped (see the new-life test below).
+    const mind = genesis(17, started.getTime() - 3 * 3_600_000);
     mind.history = [
       {
         seq: 1,
@@ -128,6 +129,28 @@ describe("public snapshot projection", () => {
     expect(content).not.toContain("private.test");
     expect(content).not.toContain("temperament");
     expect(content).not.toContain("lookalike");
+  });
+
+  test("replay lookback never reaches before the current life's birth (new life soon after a death)", async () => {
+    const mind = genesis(17, started.getTime() - 5 * 60_000);
+    const readEvents = vi.fn(async () => []);
+    await createSnapshotPublisher(
+      readEvents,
+      async () => undefined,
+    )({
+      started,
+      tickMinutes: 10,
+      tickId: 3,
+      mind,
+      mode: "normal",
+      status: "running",
+      phase: "unaware",
+      lastTickAt: started.toISOString(),
+    });
+    expect(readEvents).toHaveBeenCalledExactlyOnceWith(
+      new Date(started.getTime() - 5 * 60_000),
+      new Date("2026-11-26T12:10:00Z"),
+    );
   });
 
   test("bounds tick anchors by lookback and count", () => {
@@ -323,7 +346,8 @@ describe("tick publication", () => {
     expect(db.subrequests).toBe(4);
     const query = requests[0]?.searchParams;
     expect(query?.get("select")).toContain("entry:log_entries(hidden)");
-    expect(query?.get("t_end")).toBe("gte.2026-11-26T11:30:00.000Z");
+    // This Resident is born at `started`, so the 30 minute lookback is clamped to its birth (decision 79).
+    expect(query?.get("t_end")).toBe("gte.2026-11-26T12:00:00.000Z");
     expect(query?.get("t_start")).toBe("lte.2026-11-26T12:03:00.000Z");
     expect(query?.get("limit")).toBe("200");
   });

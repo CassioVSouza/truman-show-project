@@ -194,7 +194,9 @@ export function createSnapshotPublisher(
     const windowMs = tickMinutes * 60_000;
     const startMs = started.getTime();
     const until = new Date(startMs + windowMs);
-    const events = publicEvents(await readEvents(new Date(startMs - REPLAY_LOOKBACK_MS), until));
+    const events = publicEvents(
+      await readEvents(new Date(Math.max(startMs - REPLAY_LOOKBACK_MS, mind.born_ms)), until),
+    );
     const world = mind.world;
     const clock = Math.min(world.t, worldTimeAt(mind, startMs));
     const anchor = source.replaySnapshots?.at(-1);

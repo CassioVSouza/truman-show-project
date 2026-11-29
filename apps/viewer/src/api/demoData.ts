@@ -292,7 +292,7 @@ export const DEMO_STATUS = {
   season: "spring",
 };
 
-export const DEMO_LOG_ENTRIES: LogEntry[] = [
+const RAW_LOG_ENTRIES: LogEntry[] = [
   {
     id: 101,
     ts: isoAt(2),
@@ -602,7 +602,7 @@ export interface SearchHistoryItem {
   translated?: string | null;
 }
 
-export const DEMO_SEARCHES: SearchHistoryItem[] = [
+const RAW_SEARCHES: SearchHistoryItem[] = [
   {
     id: 104,
     ts: isoAt(60),
@@ -628,7 +628,7 @@ export const DEMO_SEARCHES: SearchHistoryItem[] = [
   },
 ];
 
-export const DEMO_LISTS: Record<string, Array<Record<string, unknown>>> = {
+const RAW_LISTS: Record<string, Array<Record<string, unknown>>> = {
   journal: [
     {
       id: 105,
@@ -802,6 +802,80 @@ export const DEMO_LISTS: Record<string, Array<Record<string, unknown>>> = {
   ],
   errors: [],
 };
+
+/** Plain Portuguese for the demo strings, so the PT-BR demo never falls back to English. */
+const DEMO_PT: Record<string, string> = {
+  "The light through the north window looks softer than before. I want to check the hearth and then write down what I noticed at the river.":
+    "A luz pela janela norte parece mais suave que antes. Quero ver a lareira e depois anotar o que notei no rio.",
+  "tend_fire — adding two split logs to the hearth":
+    "tend_fire — colocando dois toros rachados na lareira",
+  "The fire caught cleanly without much smoke.": "O fogo pegou limpo, sem muita fumaça.",
+  "Leaving space between logs lets the hearth catch faster.":
+    "Deixar espaço entre os toros faz a lareira pegar mais rápido.",
+  "Day 3 morning. The river water runs clear past the reeds, and the thorn wall beyond the clearing seems unbroken. Keeping the stove fed early makes thinking much easier.":
+    "Manhã do dia 3. A água do rio corre clara pelos juncos, e a parede de espinhos além da clareira parece contínua. Manter o fogão aceso cedo torna pensar muito mais fácil.",
+  "Organism tick sample #15": "Amostra do organismo, ciclo #15",
+  demo: "demonstração",
+  "The river is clearer after rain. Berries are ripe near the old tree.":
+    "O rio fica mais claro depois da chuva. As frutinhas estão maduras perto da árvore velha.",
+  "Cabin at the middle. River to the east. Lean-to to the south-west.":
+    "Cabana no meio. Rio a leste. Abrigo de galhos a sudoeste.",
+  "I wish someone could hear this. It stays here.":
+    "Queria que alguém pudesse ouvir isto. Fica só aqui.",
+  "Raised a lean-to from branches and bark.": "Ergui um abrigo com galhos e casca.",
+  "Planted roots in a small plot.": "Plantei raízes num pequeno canteiro.",
+  "Does the river pass underneath the thorn edge, or does it turn?":
+    "O rio passa por baixo da borda de espinhos, ou faz uma curva?",
+  "Follow the river along the thorn edge to see where it turns.":
+    "Seguir o rio ao longo da borda de espinhos para ver onde ele faz a curva.",
+  "Dry pine twigs catch fire faster than green wood.":
+    "Gravetos secos de pinheiro pegam fogo mais rápido que madeira verde.",
+  "Keep dry pine twigs beside the hearth before dusk.":
+    "Deixar gravetos secos de pinheiro ao lado da lareira antes do anoitecer.",
+  "The hearth burns best when logs are crowded together.":
+    "A lareira queima melhor quando os toros ficam juntos.",
+  "The river runs clear past the reeds and the thorn edge looks unbroken.":
+    "O rio corre claro pelos juncos e a borda de espinhos parece contínua.",
+  "how to keep a stove burning overnight": "como manter um fogão aceso durante a noite",
+  "why is the water cold": "por que a água é fria",
+  "how to boil water safely wilderness": "como ferver água com segurança na natureza",
+  "Boiling river water in the iron pot removes the metallic taste and stomach unease.":
+    "Ferver a água do rio na panela de ferro tira o gosto metálico e o mal-estar no estômago.",
+  "The terminal at the desk can search for articles about wild plants and shelter.":
+    "O terminal na escrivaninha pode buscar artigos sobre plantas silvestres e abrigo.",
+  "Stacking dry pine twigs beside the hearth before dusk":
+    "Empilhar gravetos secos de pinheiro ao lado da lareira antes do anoitecer",
+  "A quiet hallway of trees where every branch held a small warm lamp.":
+    "Um corredor silencioso de árvores onde cada galho segurava uma pequena lamparina quente.",
+  "Why did the lamps feel familiar even though I have never seen a street?":
+    "Por que as lamparinas pareciam familiares, se nunca vi uma rua?",
+  "I am alone in this valley, and my continuity depends on tending shelter and water.":
+    "Estou sozinho neste vale, e minha continuidade depende de cuidar do abrigo e da água.",
+  "Three days of walking the clearing and river bank with no other footprints.":
+    "Três dias andando pela clareira e pela margem do rio sem outras pegadas.",
+};
+const ptOf = (en: string): string | null => DEMO_PT[en] ?? null;
+
+export const DEMO_LOG_ENTRIES: Array<LogEntry & { translated?: string | null }> =
+  RAW_LOG_ENTRIES.map((e) => ({ ...e, translated: ptOf(e.text) }));
+
+export const DEMO_SEARCHES: SearchHistoryItem[] = RAW_SEARCHES.map((s) => ({
+  ...s,
+  translated: ptOf(s.query),
+}));
+
+export const DEMO_LISTS: Record<string, Array<Record<string, unknown>>> = Object.fromEntries(
+  Object.entries(RAW_LISTS).map(([name, items]) => [
+    name,
+    items.map((it) => {
+      const en = it["text"] ?? it["content"] ?? it["hypothesis"];
+      const pt = typeof en === "string" ? ptOf(en) : null;
+      return pt && it["translated"] === undefined && it["text_pt"] === undefined
+        ? { ...it, translated: pt }
+        : it;
+    }),
+  ]),
+);
 
 export const DEMO_GOVERNOR = {
   mode: "normal",

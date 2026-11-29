@@ -88,11 +88,12 @@ export function performAction(
 
   switch (action.type) {
     case "eat": {
-      const gain = action.satiety;
+      const k = cfg.recoveryScale; // decision 73: what food restores; the item quantity consumed is unchanged
+      const gain = action.satiety * k;
       const over = Math.max(0, s.satiety + gain - 100);
       s.satiety = Math.min(100, s.satiety + gain);
-      s.energy_reserve = Math.min(100, s.energy_reserve + action.reserve + over * 0.5);
-      s.hydration = Math.min(100, s.hydration + (action.hydration ?? 0));
+      s.energy_reserve = Math.min(100, s.energy_reserve + action.reserve * k + over * 0.5);
+      s.hydration = Math.min(100, s.hydration + (action.hydration ?? 0) * k);
       s.nutrient_balance = Math.min(1, s.nutrient_balance + (action.variety ?? 0.05));
       const toxicP = (action.toxic ?? 0) * (1 - 0.6 * skill("foraging"));
       if (draw(s) < toxicP) {
@@ -104,7 +105,7 @@ export function performAction(
       break;
     }
     case "drink": {
-      s.hydration = Math.min(100, s.hydration + action.hydration);
+      s.hydration = Math.min(100, s.hydration + action.hydration * cfg.recoveryScale);
       const base = action.contamination ?? 0;
       const p =
         base *

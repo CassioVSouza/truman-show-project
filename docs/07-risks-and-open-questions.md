@@ -31,7 +31,7 @@ Unnamed/ungendered Resident, English inner life, PT-BR presentation. Open web da
 | 21 | **Public repo leaks a key** (committed, pasted in chat/issue, or exposed via fork CI) | Doc 12: gitignore, gitleaks pre-commit + CI, push protection, no secrets on fork PRs, log redaction, rotate-first runbook |
 
 ## Confirmed (closed)
-Death is permanent (no respawn, no rescue, memorial/replay). Difficulty: gentle first 14 days then plain, ~14 days per season. Body rates as in doc 10. 6 dried food portions. Persona and behaviour = doc 11 (consolidated from your instructions).
+Death is permanent (no respawn, no rescue, memorial/replay; decision 72 allows one new separate life from zero after the first death). Difficulty: gentle first 14 days then plain, ~14 days per season. Body rates as in doc 10. 6 dried food portions. Persona and behaviour = doc 11 (consolidated from your instructions).
 
 ## Remaining open items
 None blocking the design. Before Phase 0 starts I will only need: (a) go-ahead to scaffold, (b) the keys/accounts wired in later (Supabase, Cloudflare, Gemini, Groq, Tavily, GitHub), never pasted into chat; they go into Worker secrets and GitHub secrets.

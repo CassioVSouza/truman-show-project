@@ -25,6 +25,7 @@ import {
   build,
   plant,
   tendPlot,
+  positionAlong,
   recoverWalkPosition,
   restHeading,
   restSpot,
@@ -529,7 +530,11 @@ export async function executeAction(
       ],
     };
   // animals over the time this action took (decision 66); their sentences join the result text
-  const hz = animalStep(mind, w0, t0, world.t, p.body.type === "sleep", false);
+  // the position at each moment: along the walk, then where the action ended (not only the end point)
+  const posAt = walk
+    ? (t: number) => (walk.minutes > 0 ? positionAlong(walk, Math.max(0, t - t0)) : a1.pos)
+    : undefined;
+  const hz = animalStep(mind, w0, t0, world.t, p.body.type === "sleep", false, posAt);
   mind = hz.mind;
   res.events.push(...hz.events);
   res.wake.push(...hz.wake);

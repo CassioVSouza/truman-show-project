@@ -26,6 +26,7 @@ import type { Environment, Station } from "@truman/contracts";
 import { describe, expect, test } from "vitest";
 import { performAction, type BodyAction } from "./actions";
 import { bodyEnvironmentFromWorld, newBody } from "./body";
+import { DEFAULT_BODY_CONFIG, makeBodyConfig, type BodyConfig } from "./config";
 import { unitAt } from "./rng";
 import { STARTING_SKILLS } from "./skills";
 import type { BodyState, DeathCause } from "./types";
@@ -86,7 +87,9 @@ const ACT = (effort: number, minutes: number, kind = "walk"): BodyAction => ({
   effort,
 });
 
-function run(policy: Policy, seed: number, days = 14): Out {
+const runCfg = (p: Policy, s: number, cfg: BodyConfig) => run(p, s, 14, cfg);
+
+function run(policy: Policy, seed: number, days = 14, cfg: BodyConfig = DEFAULT_BODY_CONFIG): Out {
   let w: WorldState = createWorld(seed);
   const map = mapOf(w);
   let a: Actor = {
@@ -94,7 +97,7 @@ function run(policy: Policy, seed: number, days = 14): Out {
     inventory: starterInventory(),
     skills: { ...STARTING_SKILLS },
   };
-  let b = newBody({ seed });
+  let b = newBody({ seed, config: cfg });
   const end = days * 1440;
   let step = 0;
   const stations: Station[] = ["forest_edge", "clearing", "river"];
@@ -266,7 +269,7 @@ function run(policy: Policy, seed: number, days = 14): Out {
     if (!body) body = { type: "rest", minutes: 5 };
     // world time covers the whole macro-action (including any walking done above)
     const env = environmentAt(w, a.pos);
-    const res = performAction(b, body, bodyEnvironmentFromWorld(env), a.skills);
+    const res = performAction(b, body, bodyEnvironmentFromWorld(env), a.skills, cfg);
     b = res.state;
     a = { ...a, skills: res.skills };
     const bodyT = b.t;
@@ -281,6 +284,7 @@ function run(policy: Policy, seed: number, days = 14): Out {
         { type: "rest", minutes: w.t - b.t },
         bodyEnvironmentFromWorld(environmentAt(w, a.pos)),
         a.skills,
+        cfg,
       );
       b = pad.state;
     }
@@ -356,7 +360,21 @@ function randomPolicy(seed: number): Policy {
 }
 
 describe("14-day policy simulation against the real world", () => {
-  test("idle dies of dehydration about day 2; competent survives; random usually dies around day 4-6", () => {
+  test("decision 73 (recoveryScale 4, default): idle still dies of dehydration about day 2; competent survives", () => {
+    const idleR = [1, 2, 3].map((s) => run(idle, s));
+    for (const r of idleR) {
+      expect(r.alive).toBe(false);
+      expect(r.cause).toBe("dehydration");
+      expect(r.afterDays!).toBeGreaterThan(1.8);
+      expect(r.afterDays!).toBeLessThan(2.3);
+    }
+    const comp = Array.from({ length: 10 }, (_, i) => run(competent, i + 1));
+    expect(comp.filter((r) => r.alive).length).toBeGreaterThanOrEqual(9);
+  }, 120_000);
+
+  test("pre-decision-73 calibration (recoveryScale 1): idle day 2; competent survives; random usually dies around day 4-6", () => {
+    const cfg1 = makeBodyConfig({ recoveryScale: 1 });
+    const run = (p: Policy, s: number) => runCfg(p, s, cfg1);
     const idleR = [1, 2, 3].map((s) => run(idle, s));
     for (const r of idleR) {
       expect(r.alive).toBe(false);
@@ -392,12 +410,11 @@ describe.skipIf(!process.env.CAL)("calibration report", () => {
       return JSON.stringify(c);
     };
     const d = (rs: Out[]) => rs.filter((r) => !r.alive).map((r) => r.afterDays!);
-    console.log(
-      `REPORT n=${seeds.length}\n idle median ${med(d(idleR)).toFixed(2)} dead ${d(idleR).length} ${causes(idleR)} min ${Math.min(...d(idleR)).toFixed(2)} max ${Math.max(...d(idleR)).toFixed(2)}\n competent alive ${comp.filter((r) => r.alive).length} deaths ${JSON.stringify(d(comp).map((x) => +x.toFixed(1)))} ${causes(comp)}\n random dead ${d(rnd).length} median ${med(d(rnd)).toFixed(2)} ${causes(rnd)} q ${JSON.stringify(
-        d(rnd)
-          .sort((a, b) => a - b)
-          .map((x) => +x.toFixed(1)),
-      )}`,
-    );
+    const report = `REPORT n=${seeds.length}\n idle median ${med(d(idleR)).toFixed(2)} dead ${d(idleR).length} ${causes(idleR)} min ${Math.min(...d(idleR)).toFixed(2)} max ${Math.max(...d(idleR)).toFixed(2)}\n competent alive ${comp.filter((r) => r.alive).length} deaths ${JSON.stringify(d(comp).map((x) => +x.toFixed(1)))} ${causes(comp)}\n random dead ${d(rnd).length} median ${med(d(rnd)).toFixed(2)} ${causes(rnd)} q ${JSON.stringify(
+      d(rnd)
+        .sort((a, b) => a - b)
+        .map((x) => +x.toFixed(1)),
+    )}`;
+    console.log(report);
   }, 600_000);
 });

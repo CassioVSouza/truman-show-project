@@ -5,7 +5,7 @@ import { governorConfigFromEnv, type Lease } from "./governor";
 import { providersFromEnv, type FetchLike, type LlmProvider } from "./llm";
 import { LogWriter } from "./log";
 import { MemoryRows, runMindTick, type MindTickResult } from "./tick";
-import { startResident } from "./tick/start";
+import { startNewLife, startResident } from "./tick/start";
 import { createWebTools } from "./tools";
 import { handleApi } from "./api";
 import { parseOrigins } from "./api/http";
@@ -110,6 +110,8 @@ export default {
         runTick: () => runLiveTick(env),
         startResident: () =>
           startResident(db, db.createLease(), undefined, governorConfigFromEnv(env).timeScale),
+        startNewLife: () =>
+          startNewLife(db, db.createLease(), undefined, governorConfigFromEnv(env).timeScale),
       },
       (m) => console.error(scrub(m)),
     );

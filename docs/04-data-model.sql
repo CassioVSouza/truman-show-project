@@ -149,3 +149,7 @@ CREATE TABLE blueprints (id text PRIMARY KEY, name text NOT NULL, category text 
 --   habits(id, created_at, pattern, context, times_seen, strength, last_seen_at, hidden)  -- unused until slice C
 -- Forgetting is a soft fade: rows are never deleted; faded_at marks "out of recall", cleared on revival.
 
+-- Migration 0011 (decision 72, one-time new life): resident + life int NOT NULL DEFAULT 1 (1 = first life).
+--   past_lives(life PK, born_at, died_at, resident jsonb, kv jsonb, last_log_id, archived_at)   -- the dead Resident, kept intact
+--   admin_new_life(holder, born_at, mind, vitals) -> started|busy|not_dead|already_used  (lease-held, dead-only, life 1 -> 2 once)
+--   old log_entries are flagged hidden (never deleted); life_start() ('-infinity' in life 1) scopes the typed lists in api_list.

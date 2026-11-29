@@ -12,6 +12,7 @@ execSync("npx vite build --config vite.preview.config.ts", { cwd: root, stdio: "
 let html = readFileSync(join(out, "index.html"), "utf8");
 const assets = join(out, "assets");
 const file = (ext) => readdirSync(assets).filter((f) => f.endsWith(ext));
+// eslint-disable-next-line no-useless-escape
 const safe = (s) => s.replace(/<\/script/gi, "<\/script");
 
 for (const css of file(".css")) {

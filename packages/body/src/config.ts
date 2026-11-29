@@ -2,6 +2,8 @@
 import type { DeathCause, WoundType } from "./types";
 
 export interface BodyConfig {
+  /** Decision 73: multiplies every RECOVERY rate (eating/drinking gains, rest/sleep, rewarming, healing, health regen). Drains are never scaled. */
+  recoveryScale: number;
   satietyDrainPerH: number;
   reserveDrainPerH: number; // only while satiety is empty
   hydrationDrainPerH: number;
@@ -87,6 +89,7 @@ export interface BodyConfig {
 }
 
 export const DEFAULT_BODY_CONFIG: BodyConfig = {
+  recoveryScale: 4,
   satietyDrainPerH: 2,
   reserveDrainPerH: 2,
   hydrationDrainPerH: 4,

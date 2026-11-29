@@ -84,7 +84,9 @@ export const EN = {
   mindEdgeOrigin: "came from",
   mindEdgeWords: "shared words",
   mindDimmedNote: "faded or replaced",
-  mindOpenHint: "Click or press Enter on a node to open the full entry.",
+  mindOpenHint:
+    "Drag to move, scroll or pinch to zoom. Click or press Enter on a node to open the full entry.",
+  mindResetView: "Reset view",
   navSearches: "Search history",
   navNotes: "Notes & making",
   kindNote: "Note",

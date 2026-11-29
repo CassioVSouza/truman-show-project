@@ -50,6 +50,7 @@ export function animalStep(
   to: number,
   asleep: boolean,
   notice: boolean,
+  posAt?: (t: number) => { x: number; z: number },
 ): { mind: MindState; wake: WakeRequest[]; events: ReflexEvent[]; texts: string[] } {
   const none = {
     mind: m,
@@ -59,7 +60,7 @@ export function animalStep(
   };
   if (!m.body.alive || to <= from) return none;
   const env = environmentAt(world, m.pos);
-  const hits = animalHazard(world, m.pos, from, to, {
+  const hits = animalHazard(world, posAt ?? m.pos, from, to, {
     asleep,
     indoors: env.shelter === "cabin",
     shelterQuality: env.shelter_quality,

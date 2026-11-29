@@ -30,6 +30,7 @@ Every secret has exactly one home. If it is not in this table, it is not allowed
 | `TAVILY_API_KEY` | Worker web tool | Worker secret | git, logs, prompts |
 | `ADMIN_TOKEN` | Worker admin routes | Worker secret (owner keeps a copy in a password manager) | git, chat, URL query strings |
 | `CLOUDFLARE_API_TOKEN` | Worker deploy workflow | Protected GitHub `production` Environment secret | Actions variables, Worker, git |
+| `ADMIN_TOKEN` (second copy) | `start-new-life` workflow only | Protected GitHub `production` Environment secret | Actions variables, git, logs |
 | `CLOUDFLARE_ACCOUNT_ID` | deploy workflow | GitHub Actions environment secret | git |
 | `CLOUDFLARE_PAGES_DEPLOY_TOKEN` | viewer deploy workflow | Protected GitHub `production` Environment secret | Actions variables, Worker, git |
 | `SNAPSHOT_PAGES_TOKEN` | Worker snapshot publisher | Cloudflare Worker secret | Actions variables, git, browser |
@@ -68,7 +69,7 @@ Local development: `apps/worker/.dev.vars` (Wrangler) and `.env`, both gitignore
 - Logs: never `echo` secrets; rely on GitHub masking only as a backstop, not a plan.
 - Artifacts and release assets are public: never include `.dev.vars`, env dumps or unredacted traces.
 
-The `production` Environment uses ordinary variables for `CLOUDFLARE_WORKER_URL`, `CLOUDFLARE_PAGES_VIEWER_URL`, `CLOUDFLARE_PAGES_VIEWER_PROJECT`, `CLOUDFLARE_PAGES_SNAPSHOT_URL` and `CLOUDFLARE_PAGES_SNAPSHOT_PROJECT`. Store deployment credentials as Environment secrets. The deploy workflow has separate `worker` and `viewer` targets. Apply pending migrations before deploying the Worker, and confirm that the viewer origin can read the Worker API.
+The `production` Environment uses ordinary variables for `CLOUDFLARE_WORKER_URL`, `CLOUDFLARE_PAGES_VIEWER_URL`, `CLOUDFLARE_PAGES_VIEWER_PROJECT`, `CLOUDFLARE_PAGES_SNAPSHOT_URL` and `CLOUDFLARE_PAGES_SNAPSHOT_PROJECT`. Store deployment credentials as Environment secrets. The deploy workflow has separate `worker` and `viewer` targets. The manual `start-new-life` workflow (main only) calls `POST /admin/new-life` with the Environment secret `ADMIN_TOKEN` as a Bearer header; it prints only the HTTP status and the JSON `error` text. Apply pending migrations before deploying the Worker, and confirm that the viewer origin can read the Worker API.
 
 ## 6. Runtime safety (Worker)
 
