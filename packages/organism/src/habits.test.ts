@@ -30,7 +30,12 @@ describe("habits", () => {
     const b = rep(20);
     expect(b.habits[0]!.strength).toBeGreaterThan(a.habits[0]!.strength);
     expect(b.habits[0]!.strength).toBeLessThan(1);
-    expect(b.habits[0]).toMatchObject({ pattern: "drink", context: ctx, times_seen: 20, hidden: true });
+    expect(b.habits[0]).toMatchObject({
+      pattern: "drink",
+      context: ctx,
+      times_seen: 20,
+      hidden: true,
+    });
     expect(habitBias(b, ctx, 20 * 60)[0]!.pattern).toBe("drink");
   });
   test("decays without repetition", () => {
@@ -86,6 +91,8 @@ describe("habits", () => {
     const j = JSON.parse(JSON.stringify(s));
     expect(migrateHabits(j)).toEqual(s);
     expect(migrateHabits(migrateHabits(j))).toEqual(s);
-    expect(migrateHabits({ habits: [{ bad: 1 }, ...s.habits], next_id: 0 }).next_id).toBe(s.next_id);
+    expect(migrateHabits({ habits: [{ bad: 1 }, ...s.habits], next_id: 0 }).next_id).toBe(
+      s.next_id,
+    );
   });
 });

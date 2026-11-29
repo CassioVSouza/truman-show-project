@@ -40,8 +40,11 @@ export function hunt(
   const here: Actor = { ...a, pos: walk.points[walk.points.length - 1]! };
   const rng = rngFrom(w.seed, w.t, strHash(prey.id), invCount(a.inventory, "raw_meat"));
   const tk = def.take;
-  const toolStack = tk.tool ? a.inventory.find((i) => i.item === tk.tool!.item && i.qty > 0) : undefined;
-  const toolF = tk.tool && toolStack ? 1 + (tk.tool.factor - 1) * clamp01(toolStack.condition ?? 1) : 1;
+  const toolStack = tk.tool
+    ? a.inventory.find((i) => i.item === tk.tool!.item && i.qty > 0)
+    : undefined;
+  const toolF =
+    tk.tool && toolStack ? 1 + (tk.tool.factor - 1) * clamp01(toolStack.condition ?? 1) : 1;
   const skill = sk(a, "hunting");
   const wanted = minutes ?? tk.stalkMinutes;
   const stalk = Math.max(
@@ -101,7 +104,13 @@ export function hunt(
     text,
     world: record(true),
     actor: { ...here, inventory: inv },
-    facts: { ...facts, gathered: tk.yield.reduce((n, y) => n + y.qty, 0), item: tk.yield[0]!.item, work: "hunt", skill: "hunting" },
+    facts: {
+      ...facts,
+      gathered: tk.yield.reduce((n, y) => n + y.qty, 0),
+      item: tk.yield[0]!.item,
+      work: "hunt",
+      skill: "hunting",
+    },
     walk,
   };
   if (tk.tool && toolStack) r = wearOut(r, tk.tool.item, cfg);

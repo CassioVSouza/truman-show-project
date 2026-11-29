@@ -61,7 +61,11 @@ export function htmlToText(html: string): string {
 }
 
 /** Extracts absolute http(s) links (anchor text + address) from HTML. No filtering by topic or site. */
-export function extractLinks(html: string, baseUrl: string, max = MAX_LINKS): Array<{ text: string; url: string }> {
+export function extractLinks(
+  html: string,
+  baseUrl: string,
+  max = MAX_LINKS,
+): Array<{ text: string; url: string }> {
   const out: Array<{ text: string; url: string }> = [];
   const seen = new Set<string>();
   const re = /<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>([\s\S]*?)<\/a>/gi;
@@ -80,7 +84,9 @@ export function extractLinks(html: string, baseUrl: string, max = MAX_LINKS): Ar
     const url = u.toString();
     if (url.length > 500 || seen.has(url)) continue;
     seen.add(url);
-    const text = htmlToText(m[3] ?? "").replace(/\s+/g, " ").slice(0, 100);
+    const text = htmlToText(m[3] ?? "")
+      .replace(/\s+/g, " ")
+      .slice(0, 100);
     out.push({ text, url });
   }
   return out;

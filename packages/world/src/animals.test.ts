@@ -53,7 +53,15 @@ describe("animal layer", () => {
       ...w,
       fauna: {
         taken: [
-          { id: sight.id, species: sight.species, x: sight.x, z: sight.z, at: w.t, until: sight.until, kill: false },
+          {
+            id: sight.id,
+            species: sight.species,
+            x: sight.x,
+            z: sight.z,
+            at: w.t,
+            until: sight.until,
+            kill: false,
+          },
           { id: "k", species: "hare", x: 1, z: 1, at: w.t, until: w.t + 60, kill: true },
         ],
       },
@@ -109,12 +117,18 @@ describe("taking animals", () => {
       const ww = { ...w, t: w.t + i * 60 };
       const prey = animalsNear(ww, centre, 80, ww.t, WORLD_CONFIG, ["hare"])[0];
       if (!prey) continue;
-      const a2: Actor = { pos: { x: prey.x + 1, z: prey.z }, inventory: [], skills: { hunting: 80 } };
+      const a2: Actor = {
+        pos: { x: prey.x + 1, z: prey.z },
+        inventory: [],
+        skills: { hunting: 80 },
+      };
       const r = hunt(ww, a2, "hare", 20);
       expect(r).toEqual(hunt(ww, a2, "hare", 20));
       expect(r!.world.fauna!.taken.length).toBe(1);
       expect(
-        animalsNear(r!.world, centre, 80, ww.t, WORLD_CONFIG, ["hare"]).some((s) => s.id === prey.id),
+        animalsNear(r!.world, centre, 80, ww.t, WORLD_CONFIG, ["hare"]).some(
+          (s) => s.id === prey.id,
+        ),
       ).toBe(false);
       if (r!.ok) {
         ok++;
@@ -129,7 +143,9 @@ describe("taking animals", () => {
     const { w, pos } = findPrey("hare");
     const r = gather(w, { pos, inventory: [], skills: {} }, "hare", 10);
     expect(r.facts.hunted).toBe("hare");
-    expect(gather(w, { pos, inventory: [], skills: {} }, "berries", 5).facts.hunted).toBeUndefined();
+    expect(
+      gather(w, { pos, inventory: [], skills: {} }, "berries", 5).facts.hunted,
+    ).toBeUndefined();
   });
 
   test("a wolf may turn on whoever tries it, as a wound fact", () => {
@@ -137,7 +153,12 @@ describe("taking animals", () => {
       const w = advance(createWorld(s), WINTER + 17 * 60);
       const prey = animalsNear(w, centre, 100, w.t, WORLD_CONFIG, ["wolf"])[0];
       if (!prey) continue;
-      const r = hunt(w, { pos: { x: prey.x + 1, z: prey.z }, inventory: [], skills: {} }, "wolf", 10)!;
+      const r = hunt(
+        w,
+        { pos: { x: prey.x + 1, z: prey.z }, inventory: [], skills: {} },
+        "wolf",
+        10,
+      )!;
       if (r.facts.wound_type) {
         expect(r.facts.wound_type).toBe("bite");
         expect(r.text).not.toMatch(/\d/);
@@ -186,7 +207,12 @@ describe("hazard slicing", () => {
     for (let seed = 1; seed <= 40; seed++) {
       const w = advance(createWorld(seed), WINTER + 2 * 60);
       const prey = animalsNear(w, centre, 120, w.t, WORLD_CONFIG, ["wolf"])[0];
-      const spots = prey ? [{ x: prey.x + 5, z: prey.z }, { x: prey.x, z: prey.z + 8 }] : [centre];
+      const spots = prey
+        ? [
+            { x: prey.x + 5, z: prey.z },
+            { x: prey.x, z: prey.z + 8 },
+          ]
+        : [centre];
       const T0 = Math.floor(w.t / 60) * 60;
       for (const pos of spots) {
         for (const ctx of [{}, { asleep: true }]) {
@@ -195,7 +221,8 @@ describe("hazard slicing", () => {
           total += whole.length;
           for (const step of [1, 10, 60]) {
             const parts = [];
-            for (let t = T0; t < T0 + span; t += step) parts.push(...animalHazard(w, pos, t, t + step, ctx));
+            for (let t = T0; t < T0 + span; t += step)
+              parts.push(...animalHazard(w, pos, t, t + step, ctx));
             expect(parts).toEqual(whole);
           }
         }
@@ -233,7 +260,8 @@ describe("animals in perception", () => {
             ]) {
               const p = perceive(w, { ...at, heading });
               clean(p.text);
-              if (/\bhares?\b|\bbirds?\b|\bcrows?\b|\bducks?\b|\bfrogs?\b/.test(p.text)) withAnimals++;
+              if (/\bhares?\b|\bbirds?\b|\bcrows?\b|\bducks?\b|\bfrogs?\b/.test(p.text))
+                withAnimals++;
               if (/wolf|wolves|howl/.test(p.text)) wolfNoticed = true;
             }
           }
@@ -246,7 +274,13 @@ describe("animals in perception", () => {
 
   test("every authored animal and item string is clean", () => {
     for (const d of Object.values(ANIMALS.species)) {
-      for (const s of [d.one, d.many, d.sound ?? "", d.hazard?.text ?? "", d.take?.fights?.text ?? ""]) {
+      for (const s of [
+        d.one,
+        d.many,
+        d.sound ?? "",
+        d.hazard?.text ?? "",
+        d.take?.fights?.text ?? "",
+      ]) {
         for (const re of BANNED) expect(s).not.toMatch(re);
       }
     }

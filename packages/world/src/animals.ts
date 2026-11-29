@@ -32,7 +32,8 @@ export interface Sighting {
 
 type Fauna = NonNullable<WorldState["fauna"]>;
 export const faunaOf = (w: WorldState): Fauna => w.fauna ?? { taken: [] };
-export const speciesDef = (id: string): SpeciesDef | undefined => (ANIMALS.species as Record<string, SpeciesDef>)[id];
+export const speciesDef = (id: string): SpeciesDef | undefined =>
+  (ANIMALS.species as Record<string, SpeciesDef>)[id];
 
 const blockOf = (t: number, cfg: WorldConfig): number => Math.floor(t / cfg.animals.blockMinutes);
 
@@ -185,7 +186,9 @@ export function animalHazard(
   const out: AnimalHazard[] = [];
   if (ctx.indoors || toT <= fromT) return out;
   const a = cfg.animals;
-  const hazardous = (Object.entries(a.species) as [string, SpeciesDef][]).filter(([, d]) => d.hazard);
+  const hazardous = (Object.entries(a.species) as [string, SpeciesDef][]).filter(
+    ([, d]) => d.hazard,
+  );
   for (let b = blockOf(fromT, cfg); b * a.blockMinutes < toT; b++) {
     const bs = b * a.blockMinutes;
     for (const [sid, d] of hazardous) {
@@ -203,8 +206,10 @@ export function animalHazard(
       let chance = hz.perHour * (ctx.asleep ? hz.asleepFactor : 1);
       if (lit) chance *= hz.fireFactor;
       chance *= 1 - clamp01((ctx.shelterQuality ?? 0) * hz.shelterFactor);
-      if (rand01(w.seed, STREAM + 3, sIdx, b, strHash((near[0] as Sighting).id)) >= chance) continue;
-      const sev = hz.severity[0] + rand01(w.seed, STREAM + 4, sIdx, b) * (hz.severity[1] - hz.severity[0]);
+      if (rand01(w.seed, STREAM + 3, sIdx, b, strHash((near[0] as Sighting).id)) >= chance)
+        continue;
+      const sev =
+        hz.severity[0] + rand01(w.seed, STREAM + 4, sIdx, b) * (hz.severity[1] - hz.severity[0]);
       const loc = hz.locations[
         Math.floor(rand01(w.seed, STREAM + 5, sIdx, b) * hz.locations.length)
       ] as string;

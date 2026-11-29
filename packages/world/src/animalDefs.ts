@@ -217,7 +217,6 @@ export const ANIMALS = {
   species: SPECIES,
 };
 
-
 /** Items the animal layer adds (merged into ITEM_DEFS by config.ts). */
 export const FAUNA_ITEM_DEFS: Record<string, ItemDef> = {
   raw_meat: {

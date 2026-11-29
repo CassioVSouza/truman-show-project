@@ -1,7 +1,14 @@
 // Decision 66 (world slice C): animals in the tick pipeline. Hazard wounds, hunt wounds, skill credit,
 // old-state migration, determinism, catch-up and the leak scan with animals present.
 import { describe, expect, test } from "vitest";
-import { WORLD_CONFIG, advance, animalHazard, animalsNear, createWorld, type WorldState } from "@truman/world";
+import {
+  WORLD_CONFIG,
+  advance,
+  animalHazard,
+  animalsNear,
+  createWorld,
+  type WorldState,
+} from "@truman/world";
 import type { FakeProvider } from "../llm";
 import { EMOTION_LABELS, FRAMING_WORDS, scanPrompt, strictHiddenNames } from "../prompts/leak-scan";
 import { FAKE_SECRETS, hiddenKeyNames } from "../prompts/fixtures/hidden";
@@ -52,7 +59,9 @@ describe("animal hazard in the tick", () => {
     expect(r.mind.body.wounds.some((x) => x.type === "bite")).toBe(true);
     expect(r.mind.noticed!.length).toBeGreaterThan(0);
     expect(r.mind.animal_events!.length).toBe(r.mind.noticed!.length);
-    const seen = senseNow({ ...r.mind, body: { ...r.mind.body, asleep: false } }).perception.join(" ");
+    const seen = senseNow({ ...r.mind, body: { ...r.mind.body, asleep: false } }).perception.join(
+      " ",
+    );
     expect(seen).toContain(r.texts[0]);
     expect(scanPrompt(seen, rules)).toEqual([]);
   });
@@ -174,12 +183,16 @@ describe("state", () => {
       world: {
         ...g.world,
         fauna: {
-          taken: [{ id: "zz-secret-id", species: "hare", x: 1, z: 2, at: 5, until: 600, kill: false }],
+          taken: [
+            { id: "zz-secret-id", species: "hare", x: 1, z: 2, at: 5, until: 600, kill: false },
+          ],
         },
       },
     };
     await simulate({ days: 1, db, providers: (d) => [makeAgent(d)] });
-    expect(JSON.stringify(db.payloads.map((p) => ({ ...p, kv: undefined })))).not.toContain("zz-secret-id");
+    expect(JSON.stringify(db.payloads.map((p) => ({ ...p, kv: undefined })))).not.toContain(
+      "zz-secret-id",
+    );
   });
 });
 

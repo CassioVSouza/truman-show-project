@@ -151,7 +151,12 @@ export function idleFor(
     reflex.push(...hz.events);
     wake.push(...hz.wake);
     const world = advance(mind.world, to);
-    mind = { ...hz.mind, body, world, inventory: advanceInventory(mind.inventory, world, from, to) };
+    mind = {
+      ...hz.mind,
+      body,
+      world,
+      inventory: advanceInventory(mind.inventory, world, from, to),
+    };
     left -= to - from;
   }
   return { mind, reflex, wake };

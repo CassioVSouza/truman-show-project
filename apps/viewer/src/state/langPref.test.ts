@@ -3,7 +3,11 @@ import { LANG_STORAGE_KEY, loadLang, saveLang } from "./langPref";
 
 const mem = (init: Record<string, string> = {}) => {
   const d = new Map(Object.entries(init));
-  return { getItem: (k: string) => d.get(k) ?? null, setItem: (k: string, v: string) => void d.set(k, v), d };
+  return {
+    getItem: (k: string) => d.get(k) ?? null,
+    setItem: (k: string, v: string) => void d.set(k, v),
+    d,
+  };
 };
 const throwing = {
   getItem: () => {

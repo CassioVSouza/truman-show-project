@@ -1,6 +1,12 @@
 // Decision 66 (world slice C): wire animals into the tick. Wolf danger exists only through `animalHazard`
 // (pure, deterministic, from the world package); here the wounds go through the body's own `addWound`.
-import { addWound, DEFAULT_BODY_CONFIG, type BodyState, type ReflexEvent, type WakeRequest } from "@truman/body";
+import {
+  addWound,
+  DEFAULT_BODY_CONFIG,
+  type BodyState,
+  type ReflexEvent,
+  type WakeRequest,
+} from "@truman/body";
 import { animalHazard, environmentAt, type WorldState } from "@truman/world";
 import { isoAt, type AnimalEvent, type MindState } from "./state";
 import type { TickLog, TickRows } from "./ports";
@@ -27,7 +33,8 @@ export function applyWound(
 /** Reads hunt facts (`wound_type`, `wound_location`, `wound_severity`) back into a wound, if any. */
 export function woundFromFacts(f: Record<string, unknown>): WoundIn | null {
   if (f["wound_type"] !== "bite") return null;
-  if (typeof f["wound_location"] !== "string" || typeof f["wound_severity"] !== "number") return null;
+  if (typeof f["wound_location"] !== "string" || typeof f["wound_severity"] !== "number")
+    return null;
   return { type: "bite", location: f["wound_location"], severity: f["wound_severity"] };
 }
 
@@ -44,7 +51,12 @@ export function animalStep(
   asleep: boolean,
   notice: boolean,
 ): { mind: MindState; wake: WakeRequest[]; events: ReflexEvent[]; texts: string[] } {
-  const none = { mind: m, wake: [] as WakeRequest[], events: [] as ReflexEvent[], texts: [] as string[] };
+  const none = {
+    mind: m,
+    wake: [] as WakeRequest[],
+    events: [] as ReflexEvent[],
+    texts: [] as string[],
+  };
   if (!m.body.alive || to <= from) return none;
   const env = environmentAt(world, m.pos);
   const hits = animalHazard(world, m.pos, from, to, {
@@ -63,7 +75,13 @@ export function animalStep(
     body = r.body;
     events.push(...r.events);
     wake.push(...r.wake);
-    logged.push({ t: h.t, wound_id: r.id, type: h.wound.type, location: h.wound.location, text: h.text });
+    logged.push({
+      t: h.t,
+      wound_id: r.id,
+      type: h.wound.type,
+      location: h.wound.location,
+      text: h.text,
+    });
   }
   const texts = logged.map((x) => x.text);
   return {

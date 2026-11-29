@@ -52,7 +52,11 @@ describe("habits in the pipeline", () => {
     const urge = habitUrge(h, habitCtx(strong), strong.world.t, strong.seed);
     expect(urge).toBeTruthy();
     const withH = senseNow({ ...strong, body: { ...strong.body, asleep: false } }).sensations;
-    const without = senseNow({ ...strong, habits: undefined, body: { ...strong.body, asleep: false } }).sensations;
+    const without = senseNow({
+      ...strong,
+      habits: undefined,
+      body: { ...strong.body, asleep: false },
+    }).sensations;
     expect(withH.length).toBe(without.length + 1);
     expect(withH).toContain(urge!);
     expect(urge).not.toMatch(/apple|eat|\d/);
